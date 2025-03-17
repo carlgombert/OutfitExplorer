@@ -1,4 +1,8 @@
 @import "tailwindcss";
 @plugin "daisyui" {
-    themes: light --default, dark --prefersdark;
+    themes: abyss --default;
+}
+
+.grid-auto-fit {
+    grid-template-columns: repeat(auto-fit, 9rem);
 }
