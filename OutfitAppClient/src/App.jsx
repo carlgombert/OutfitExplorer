@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react'
 import {BrowserRouter, BrowserRouter as Router, Route, Routes} from 'react-router-dom'
 import HomePage from "./pages/HomePage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
+import RegisterPage from "./pages/RegisterPage.jsx";
 
 function App() {
     const [users, setUsers] = useState([])
@@ -25,6 +26,7 @@ function App() {
             <Routes>
                 <Route path="/" element={<HomePage/>}></Route>
                 <Route path="/login" element={<LoginPage/>}>< /Route>
+                <Route path="/register" element={<RegisterPage/>}>< /Route>
                 <Route path="/home" element={<HomePage/>}>< /Route>
             </Routes>
         </Router>

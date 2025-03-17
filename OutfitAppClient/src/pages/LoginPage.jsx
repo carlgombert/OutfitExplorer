@@ -1,4 +1,4 @@
-import CreateAccountList from "../components/lists/CreateAccountList.jsx";
+import RegisterList from "../components/lists/RegisterList.jsx";
 import LoginList from "../components/lists/LoginList.jsx";
 import LoginNavBar from "../components/navbars/LoginNavBar.jsx";
 
