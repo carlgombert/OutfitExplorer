@@ -1,37 +1,20 @@
-import React, {useEffect, useState} from 'react'
-import {BrowserRouter, BrowserRouter as Router, Route, Routes} from 'react-router-dom'
-import './App.css'
-import Button from "./components/Button.jsx";
-import LoginPage from "./pages/LoginPage.jsx";
-import Dashboard from "./pages/Dashboard.jsx";
+import HomePage from "./pages/HomePage.jsx";
+import CreateAccountList from "./components/lists/CreateAccountList.jsx";
 
 function App() {
-    const [users, setUsers] = useState([])
-
-    /*useEffect(() => {
-        fetchUsers()
-    }, [])
-
-    const fetchUsers = async () => {
-        try{
-            const response = await fetch('http://127.0.0.1:8000/api/users/login/pedro_h/password123/')
-            const data = await response.json()
-            console.log(data)
-        } catch (err) {
-            console.log(err)
-        }
-    }*/
-
-
-
     return (
-        <Router>
-            <Routes>
-                <Route path="/" element={<LoginPage />}></Route>
-                <Route path="/login" element={<LoginPage />}>< /Route>
-                <Route path="/dashboard" element={<Dashboard />}>< /Route>
-            </Routes>
-        </Router>
+        <div>
+            <HomePage/>
+            <div style={{
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                height: '100vh'
+            }}>
+                <CreateAccountList/>
+            </div>
+        </div>
+
     );
 }
 
