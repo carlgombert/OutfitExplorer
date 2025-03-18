@@ -2,7 +2,7 @@ import HomeNavBar from "../components/navbars/HomeNavBar.jsx";
 import PhotoGrid from "../components/Grids/PhotoGrid.jsx";
 
 export default function homePage() {
-    const items = [<img src="../../public/default_avatar.png"/>, <img src="../../public/default_avatar.png"/>, <img src="../../public/default_avatar.png"/>]
+    const items = [<img src="../../public/test_item1.png"/>, <img src="../../public/test_item2.png"/>, <img src="../../public/test_item3.png"/>]
 
     return (
         <div>

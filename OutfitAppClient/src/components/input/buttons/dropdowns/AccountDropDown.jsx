@@ -1,3 +1,6 @@
+import SettingsButton from "../SettingsButton.jsx";
+import LogoutButton from "../LogoutButton.jsx";
+
 export default function AccountDropDown() {
     return (
         <div className="dropdown dropdown-end">
@@ -9,8 +12,8 @@ export default function AccountDropDown() {
                 </svg>
             </div>
             <ul tabIndex={0} className="dropdown-content menu bg-base-200 rounded-box z-1 w-52 p-2 shadow-xl">
-                <li><a>Settings</a></li>
-                <li><a>Log Out</a></li>
+                <li><SettingsButton background={"base-200"}/></li>
+                <li><LogoutButton background={"base-200"}/></li>
             </ul>
         </div>
     );

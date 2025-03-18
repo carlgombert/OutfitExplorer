@@ -12,7 +12,7 @@ export default function HomeNavBar() {
                 <h1 className="text-2xl"> Wardrobe Wizard</h1>
             </div>
             <div className="flex-4">
-                <GithubButton/>
+                <GithubButton background={"base-200"}/>
             </div>
             <AccountDropDown/>
             <Avatar/>
