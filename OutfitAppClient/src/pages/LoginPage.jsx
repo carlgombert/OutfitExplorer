@@ -2,7 +2,7 @@ import RegisterList from "../components/lists/RegisterList.jsx";
 import LoginList from "../components/lists/LoginList.jsx";
 import LoginNavBar from "../components/navbars/LoginNavBar.jsx";
 
-export default function LoginPage() {
+export default function LoginPage({loginFunc}) {
     return (
         <div className= "bg-base-100">
             <LoginNavBar/>
@@ -12,7 +12,7 @@ export default function LoginPage() {
                 alignItems: 'center',
                 height: '100vh',
             }}>
-                <LoginList/>
+                <LoginList loginFunc={loginFunc}/>
             </div>
         </div>
     );

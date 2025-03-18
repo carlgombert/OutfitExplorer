@@ -1,4 +1,4 @@
-export default function LoginPasswordInput() {
+export default function LoginPasswordInput({setPassword}) {
     return (
         <div>
             <label className="input">
@@ -9,7 +9,7 @@ export default function LoginPasswordInput() {
                         <circle cx="16.5" cy="7.5" r=".5" fill="currentColor"></circle>
                     </g>
                 </svg>
-                <input type="password" required placeholder="Password" pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}"/>
+                <input type="password" required placeholder="Password" pattern="(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}" onChange={(e) => setPassword(e.target.value)}/>
             </label>
         </div>
     );

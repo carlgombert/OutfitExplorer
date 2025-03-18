@@ -1,10 +1,10 @@
 export default function UploadPage() {
-    /*<div style={{
+    /*use this when photo is uploading: <div style={{
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'center',
                 }}>
-                    <button className="btn">Upload</button>
+                    <progress className="progress w-56"></progress>
                 </div>*/
     return (
         <div>
@@ -17,7 +17,7 @@ export default function UploadPage() {
                     justifyContent: 'center',
                     alignItems: 'center',
                 }}>
-                    <progress className="progress w-56"></progress>
+                    <button className="btn">Upload</button>
                 </div>
             </fieldset>
         </div>

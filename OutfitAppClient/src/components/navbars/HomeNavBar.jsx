@@ -3,7 +3,7 @@ import MenuDropDown from "../input/buttons/dropdowns/MenuDropDown.jsx";
 import AccountDropDown from "../input/buttons/dropdowns/AccountDropDown.jsx";
 import Avatar from "../displays/Avatar.jsx";
 
-export default function HomeNavBar() {
+export default function HomeNavBar({logoutFunc}) {
     return (
         <div className="navbar bg-base-200 shadow-lg">
             <MenuDropDown/>
@@ -14,7 +14,7 @@ export default function HomeNavBar() {
             <div className="flex-4">
                 <GithubButton background={"base-200"}/>
             </div>
-            <AccountDropDown/>
+            <AccountDropDown logoutFunc ={logoutFunc}/>
             <Avatar/>
         </div>
 

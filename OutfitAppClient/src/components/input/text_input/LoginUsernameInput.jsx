@@ -1,4 +1,4 @@
-export default function LoginUsernameInput() {
+export default function LoginUsernameInput({setUsername}) {
     return (
         <div>
             <label className="input">
@@ -8,7 +8,7 @@ export default function LoginUsernameInput() {
                         <circle cx="12" cy="7" r="4"></circle>
                     </g>
                 </svg>
-                <input type="input" required placeholder="Username" pattern="[A-Za-z][A-Za-z0-9\-]*"/>
+                <input type="input" required placeholder="Username" pattern="[A-Za-z][A-Za-z0-9\-]*" onChange={(e) => setUsername(e.target.value)}/>
             </label>
         </div>
     );

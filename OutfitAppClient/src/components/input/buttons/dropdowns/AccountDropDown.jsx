@@ -1,7 +1,7 @@
 import SettingsButton from "../SettingsButton.jsx";
 import LogoutButton from "../LogoutButton.jsx";
 
-export default function AccountDropDown() {
+export default function AccountDropDown({logoutFunc}) {
     return (
         <div className="dropdown dropdown-end">
             <div tabIndex={0} role="button" className="btn btn-square btn-ghost">
@@ -13,7 +13,7 @@ export default function AccountDropDown() {
             </div>
             <ul tabIndex={0} className="dropdown-content menu bg-base-200 rounded-box z-1 w-52 p-2 shadow-xl">
                 <li><SettingsButton background={"base-200"}/></li>
-                <li><LogoutButton background={"base-200"}/></li>
+                <li><LogoutButton background={"base-200"} logoutFunc={logoutFunc}/></li>
             </ul>
         </div>
     );

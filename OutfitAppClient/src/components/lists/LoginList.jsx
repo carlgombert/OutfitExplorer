@@ -1,7 +1,28 @@
 import LoginPasswordInput from "../input/text_input/LoginPasswordInput.jsx";
 import LoginUsernameInput from "../input/text_input/LoginUsernameInput.jsx";
+import React, {useEffect, useState} from 'react'
+import {useNavigate} from "react-router-dom";
 
-export default function LoginList() {
+export default function LoginList({loginFunc}) {
+    const [username, setUsername] = useState({
+        username: '',
+    });
+    const [password, setPassword] = useState({
+        password: '',
+    });
+
+    const login = () => {
+        console.log('Username:', username);
+        console.log('Password:', password);
+        loginFunc(username, password);
+    }
+
+    const navigate = useNavigate();
+
+    const navRegister = () => {
+        navigate("/register");
+    }
+
     return (
         <div>
             <ul className="list bg-base-100 rounded-box shadow-lg">
@@ -11,11 +32,11 @@ export default function LoginList() {
                 <li className="p-4 pb-2 text-xs opacity-60 tracking-wide">Login</li>
 
                 <li className="list-row">
-                    <LoginUsernameInput/>
+                    <LoginUsernameInput setUsername={setUsername}/>
                 </li>
 
                 <li className="list-row">
-                    <LoginPasswordInput/>
+                    <LoginPasswordInput setPassword={setPassword} />
                 </li>
                 <li>
                     <div style={{
@@ -23,8 +44,8 @@ export default function LoginList() {
                         justifyContent: 'center',
                         alignItems: 'center',
                     }}>
-                        <button className="btn bg-base-100 m-3"> Login</button>
-                        <button className="btn bg-base-100 m-3"> Create Account</button>
+                        <button className="btn bg-base-100 m-3" onClick={login}> Login</button>
+                        <button className="btn bg-base-100 m-3" onClick={navRegister}> Create Account</button>
                     </div>
                 </li>
             </ul>

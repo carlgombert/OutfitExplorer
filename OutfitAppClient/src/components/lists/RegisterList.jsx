@@ -1,8 +1,17 @@
 import EmailInput from '../input/text_input/EmailInput.jsx';
 import PasswordInput from "../input/text_input/PasswordInput.jsx";
 import UsernameInput from "../input/text_input/UsernameInput.jsx";
+import {Navigate, useNavigate} from "react-router-dom";
+import React from "react";
 
 export default function RegisterList() {
+
+    const navigate = useNavigate();
+
+    const navLogin = () => {
+        navigate("/login");
+    }
+
     return (
         <div>
             <ul className="list bg-base-100 rounded-box shadow-lg">
@@ -29,7 +38,7 @@ export default function RegisterList() {
                         alignItems: 'center',
                     }}>
                         <button className="btn bg-base-100 m-3"> Create Account</button>
-                        <button className="btn bg-base-100 m-3"> Login</button>
+                        <button className="btn bg-base-100 m-3" onClick={navLogin}> Login</button>
                     </div>
                 </li>
             </ul>
