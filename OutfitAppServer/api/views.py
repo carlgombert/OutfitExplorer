@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework import  status
 from api.models import *
 from api.serializer import *
-from utils import process_image
+from .utils import process_image
 
 @api_view(['GET'])
 def get_user(request):
