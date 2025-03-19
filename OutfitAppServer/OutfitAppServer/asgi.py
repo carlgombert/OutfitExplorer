@@ -1,5 +1,5 @@
 """
-ASGI config for OutfitAppBackend project.
+ASGI config for OutfitAppServer project.
 
 It exposes the ASGI callable as a module-level variable named ``application``.
 
@@ -11,6 +11,6 @@ import os
 
 from django.core.asgi import get_asgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'OutfitAppBackend.settings')
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'OutfitAppServer.settings')
 
 application = get_asgi_application()

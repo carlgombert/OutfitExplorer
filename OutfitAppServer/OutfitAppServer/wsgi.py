@@ -1,5 +1,5 @@
 """
-WSGI config for OutfitAppBackend project.
+WSGI config for OutfitAppServer project.
 
 It exposes the WSGI callable as a module-level variable named ``application``.
 
@@ -11,6 +11,6 @@ import os
 
 from django.core.wsgi import get_wsgi_application
 
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'OutfitAppBackend.settings')
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'OutfitAppServer.settings')
 
 application = get_wsgi_application()
