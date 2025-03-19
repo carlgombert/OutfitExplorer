@@ -21,3 +21,22 @@ Server: Django
 Database: SQLite
 
 Deployment:
+<br/>  
+
+## Development
+### Server
+run the following command in the server directory:
+```
+pip install -r requirements.txt
+```
+if you add more dependencies make sure you run:
+```
+pip3 freeze > requirements.txt
+```
+<br/>
+
+### Client
+run the following command in the client directory:
+```
+npm install
+```
