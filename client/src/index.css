@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+
+  /* Frutiger Aero palette */
+  --color-aero-sky: #b8e4f0;
+  --color-aero-light: #d6f0fa;
+  --color-aero-mint: #a8e6cf;
+  --color-aero-green: #6ecf94;
+  --color-aero-leaf: #4db87a;
+  --color-aero-glass: rgba(255, 255, 255, 0.55);
+  --color-aero-glass-strong: rgba(255, 255, 255, 0.78);
+  --color-aero-deep: #2a7c6f;
+  --color-aero-text: #1b3a36;
+  --color-aero-muted: #4e7a73;
+  --color-aero-border: rgba(255, 255, 255, 0.6);
+  --color-aero-shadow: rgba(0, 80, 70, 0.12);
+}
+
+body {
+  font-family: var(--font-sans);
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(160deg, #d6f0fa 0%, #a8e6cf 50%, #b8e4f0 100%);
+  color: var(--color-aero-text);
+}
+
+/* Glassy card */
+.glass {
+  background: var(--color-aero-glass-strong);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--color-aero-border);
+  box-shadow: 0 8px 32px var(--color-aero-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  border-radius: 1rem;
+}
+
+.glass-light {
+  background: var(--color-aero-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--color-aero-border);
+  border-radius: 0.75rem;
+}
+
+/* Glossy button */
+.btn-aero {
+  background: linear-gradient(180deg, #7ee8a8 0%, #4db87a 100%);
+  color: white;
+  font-weight: 700;
+  padding: 0.625rem 1.5rem;
+  border-radius: 9999px;
+  box-shadow: 0 4px 14px rgba(77, 184, 122, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  transition: all 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+.btn-aero:hover {
+  background: linear-gradient(180deg, #93f0ba 0%, #5cc98a 100%);
+  box-shadow: 0 6px 20px rgba(77, 184, 122, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transform: translateY(-1px);
+}
+
+.btn-aero:active {
+  transform: translateY(0);
+}
