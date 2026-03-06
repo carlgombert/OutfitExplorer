@@ -14,7 +14,7 @@ app.get("/", (_req: Request, res: Response) => {
 
 app.use("/users", usersRouter);
 
-app.listen(PORT, async () => {
+app.listen(Number(PORT), '0.0.0.0', async () => {
   try {
     await pool.query("SELECT 1");
     console.log("Connected to PostgreSQL");
