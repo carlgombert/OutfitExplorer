@@ -1,28 +1,32 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 const links = [
-  { to: '/', label: 'Home' },
-  { to: '/profile', label: 'Edit Profile' },
-  { to: '/closet', label: 'My Closet' },
-  { to: '/outfits', label: 'Outfits' },
-  { to: '/alerts', label: 'Alerts' },
-  { to: '/feed', label: 'Feed' },
-  { to: '/friends', label: 'Friends' },
-  { to: '/add-friends', label: 'Add Friends' },
+  { to: '/', label: 'Home', icon: '🏠' },
+  { to: '/closet', label: 'My Closet', icon: '👕' },
+  { to: '/outfits', label: 'Outfits', icon: '👔' },
+  { to: '/feed', label: 'Feed', icon: '📰' },
+  { to: '/messages', label: 'Messages', icon: '💬' },
+  { to: '/alerts', label: 'Alerts', icon: '🔔' },
+  { to: '/friends', label: 'Friends', icon: '👥' },
+  { to: '/add-friends', label: 'Add Friends', icon: '➕' },
+  { to: '/profile', label: 'Edit Profile', icon: '⚙️' },
 ]
 
 export default function Layout() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
   return (
-    <div className="min-h-screen flex flex-col p-4 gap-2">
+    <div className="min-h-screen flex flex-col p-2 md:p-4 gap-2">
       <div className="xp-window flex-1 flex flex-col">
         <div className="xp-titlebar">
           <span className="text-sm">📁</span>
           <span>Wardrobe Organizer</span>
         </div>
 
-        {/* Mobile: horizontal tabs at top | Desktop: sidebar left */}
         <div className="flex flex-col md:flex-row flex-1">
-          <nav className="bg-xp-panel border-b md:border-b-0 md:border-r border-[#aca899] flex md:flex-col gap-1 px-2 py-1 md:py-3 md:px-3 md:w-40 shrink-0">
+          {/* Desktop sidebar – unchanged */}
+          <nav className="hidden md:flex md:flex-col gap-1 bg-xp-panel md:border-r border-[#aca899] md:py-3 md:px-3 md:w-40 shrink-0">
             {links.map(({ to, label }) => (
               <NavLink
                 key={to}
@@ -43,11 +47,63 @@ export default function Layout() {
         </div>
       </div>
 
-      {/* Taskbar footer */}
-      <div className="bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] text-white text-xs py-1.5 px-4 rounded-sm flex items-center justify-between">
+      {/* ── Mobile bottom nav bar ── */}
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] border-t border-[#003c74] flex items-center justify-around px-1 py-1.5 safe-bottom">
+        {links.slice(0, 4).map(({ to, label, icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            onClick={() => setMobileMenuOpen(false)}
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${isActive ? 'bg-white/20' : ''}`
+            }
+          >
+            <span className="text-base">{icon}</span>
+            <span>{label}</span>
+          </NavLink>
+        ))}
+        {/* More button */}
+        <button
+          onClick={() => setMobileMenuOpen((o) => !o)}
+          className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${mobileMenuOpen ? 'bg-white/20' : ''}`}
+        >
+          <span className="text-base">☰</span>
+          <span>More</span>
+        </button>
+      </div>
+
+      {/* ── Mobile "More" drawer ── */}
+      {mobileMenuOpen && (
+        <div className="md:hidden fixed inset-0 z-30" onClick={() => setMobileMenuOpen(false)}>
+          <div
+            className="absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {links.slice(4).map(({ to, label, icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `flex flex-col items-center gap-1 py-2 rounded text-xs ${isActive ? 'xp-tab-active font-bold' : 'hover:bg-xp-silver'}`
+                }
+              >
+                <span className="text-lg">{icon}</span>
+                <span>{label}</span>
+              </NavLink>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Desktop taskbar footer */}
+      <div className="hidden md:flex bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] text-white text-xs py-1.5 px-4 rounded-sm items-center justify-between">
         <span className="font-bold"></span>
         <span>Wardrobe Organizer &middot; {new Date().getFullYear()}</span>
       </div>
+
+      {/* Spacer so page content isn't hidden behind mobile bottom nav */}
+      <div className="md:hidden h-16 shrink-0" />
     </div>
   )
 }

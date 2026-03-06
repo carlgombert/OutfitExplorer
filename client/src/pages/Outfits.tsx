@@ -36,6 +36,8 @@ export default function Outfits() {
   const [outfitName, setOutfitName] = useState('')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [filterCat, setFilterCat] = useState('All')
+  const [page, setPage] = useState(1)
+  const perPage = 9
 
   const filteredCloset =
     filterCat === 'All'
@@ -166,6 +168,9 @@ export default function Outfits() {
   }
 
   /* ── Outfit List View ── */
+  const totalPages = Math.max(1, Math.ceil(outfits.length / perPage))
+  const pagedOutfits = outfits.slice((page - 1) * perPage, page * perPage)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -184,7 +189,7 @@ export default function Outfits() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          {outfits.map((outfit) => (
+          {pagedOutfits.map((outfit) => (
             <div key={outfit.id} className="xp-card p-4 flex flex-col gap-2">
               <div className="grid grid-cols-2 gap-1.5">
                 {outfit.items.slice(0, 4).map((item, i) => (
@@ -211,6 +216,29 @@ export default function Outfits() {
               </p>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {outfits.length > perPage && (
+        <div className="flex items-center justify-center gap-2 pt-2">
+          <button
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page === 1}
+            className="btn-xp !px-3 !py-0.5 text-xs disabled:opacity-40"
+          >
+            ← Prev
+          </button>
+          <span className="text-xs font-semibold">
+            Page {page} of {totalPages}
+          </span>
+          <button
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages}
+            className="btn-xp !px-3 !py-0.5 text-xs disabled:opacity-40"
+          >
+            Next →
+          </button>
         </div>
       )}
     </div>

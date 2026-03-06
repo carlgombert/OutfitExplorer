@@ -9,6 +9,7 @@ import EditProfile from './pages/EditProfile'
 import Alerts from './pages/Alerts'
 import FriendsList from './pages/FriendsList'
 import UserDetail from './pages/UserDetail'
+import Messages from './pages/Messages'
 
 export default function App() {
   return (
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="/feed" element={<Friends />} />
         <Route path="/friends" element={<FriendsList />} />
         <Route path="/add-friends" element={<AddFriends />} />
+        <Route path="/messages" element={<Messages />} />
         <Route path="/user/:username" element={<UserDetail />} />
       </Route>
     </Routes>

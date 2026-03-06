@@ -1,10 +1,61 @@
-import { useState } from 'react'
+import { useState, useCallback, useRef } from 'react'
+import Cropper from 'react-easy-crop'
+import type { Area } from 'react-easy-crop'
 import profilePic from '../assets/profile_picture.webp'
+
+function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.src = imageSrc
+    image.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = crop.width
+      canvas.height = crop.height
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
+      resolve(canvas.toDataURL('image/jpeg'))
+    }
+  })
+}
 
 export default function EditProfile() {
   const [username, setUsername] = useState('my_username')
   const [bio, setBio] = useState('')
   const [saved, setSaved] = useState(false)
+  const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
+
+  // Crop state
+  const [cropSrc, setCropSrc] = useState<string | null>(null)
+  const [crop, setCrop] = useState({ x: 0, y: 0 })
+  const [zoom, setZoom] = useState(1)
+  const [croppedArea, setCroppedArea] = useState<Area | null>(null)
+
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const onCropComplete = useCallback((_: Area, croppedAreaPixels: Area) => {
+    setCroppedArea(croppedAreaPixels)
+  }, [])
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      setCropSrc(reader.result as string)
+      setCrop({ x: 0, y: 0 })
+      setZoom(1)
+    }
+    reader.readAsDataURL(file)
+    // Reset so the same file can be re-selected
+    e.target.value = ''
+  }
+
+  async function handleCropSave() {
+    if (!cropSrc || !croppedArea) return
+    const cropped = await getCroppedImg(cropSrc, croppedArea)
+    setAvatarSrc(cropped)
+    setCropSrc(null)
+  }
 
   const handleSave = () => {
     setSaved(true)
@@ -19,11 +70,20 @@ export default function EditProfile() {
         {/* Profile picture */}
         <div className="flex flex-col items-center gap-2">
           <img
-            src={profilePic}
+            src={avatarSrc || profilePic}
             alt="Profile"
             className="w-20 h-20 rounded-full border-2 border-[#aca899] object-cover"
           />
-          <button className="btn-xp text-xs">Change Picture</button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button className="btn-xp text-xs" onClick={() => fileRef.current?.click()}>
+            Change Picture
+          </button>
         </div>
 
         {/* Username */}
@@ -59,6 +119,57 @@ export default function EditProfile() {
           )}
         </div>
       </div>
+
+      {/* ── Crop Modal ── */}
+      {cropSrc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="xp-window w-[90vw] max-w-md flex flex-col">
+            <div className="xp-titlebar">
+              <span className="text-sm">🖼️</span>
+              <span>Crop Profile Picture</span>
+            </div>
+            <div className="xp-body flex flex-col gap-3">
+              {/* Cropper area */}
+              <div className="relative w-full" style={{ height: 300 }}>
+                <Cropper
+                  image={cropSrc}
+                  crop={crop}
+                  zoom={zoom}
+                  aspect={1}
+                  cropShape="round"
+                  onCropChange={setCrop}
+                  onZoomChange={setZoom}
+                  onCropComplete={onCropComplete}
+                />
+              </div>
+
+              {/* Zoom slider */}
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold shrink-0">Zoom</label>
+                <input
+                  type="range"
+                  min={1}
+                  max={3}
+                  step={0.05}
+                  value={zoom}
+                  onChange={(e) => setZoom(Number(e.target.value))}
+                  className="flex-1"
+                />
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-2 justify-end">
+                <button className="btn-xp" onClick={() => setCropSrc(null)}>
+                  Cancel
+                </button>
+                <button className="btn-xp-green" onClick={handleCropSave}>
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
