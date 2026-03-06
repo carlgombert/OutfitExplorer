@@ -19,7 +19,7 @@ Wardrobe Organizer lets you catalog your clothing items, build outfits by combin
 
 | Layer    | Stack                           |
 | -------- | ------------------------------- |
-| Frontend | React, Vite, Tailwind CSS       |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
 | Server   | Node.js, Express.js, TypeScript |
 | Database | PostgreSQL                      |
 | Infra    | Docker, Docker Compose          |
