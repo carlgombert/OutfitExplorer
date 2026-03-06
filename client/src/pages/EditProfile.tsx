@@ -22,6 +22,7 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
 export default function EditProfile() {
   const [username, setUsername] = useState('my_username')
   const [bio, setBio] = useState('')
+  const [privateProfile, setPrivateProfile] = useState(false)
   const [saved, setSaved] = useState(false)
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -109,6 +110,26 @@ export default function EditProfile() {
             rows={3}
             className="px-3 py-1.5 text-sm border border-[#7f9db9] bg-white rounded-sm resize-none focus:outline-none focus:border-xp-blue"
           />
+        </div>
+
+        {/* Private profile */}
+        <div className="flex items-center justify-between gap-3 py-1">
+          <div className="flex flex-col">
+            <span className="text-xs font-semibold">Private Profile</span>
+            <span className="text-[11px] text-xp-muted">Only friends can see your outfits</span>
+          </div>
+          <button
+            onClick={() => setPrivateProfile(p => !p)}
+            className={`relative w-10 h-5 rounded-full transition-colors ${
+              privateProfile ? 'bg-xp-blue' : 'bg-[#aca899]'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                privateProfile ? 'translate-x-5' : ''
+              }`}
+            />
+          </button>
         </div>
 
         {/* Save */}

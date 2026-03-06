@@ -26,7 +26,7 @@ export default function Login() {
       <div className="xp-window w-full max-w-sm">
         <div className="xp-titlebar">
           <span className="text-sm">🔑</span>
-          <span>Log In — Wardrobe Organizer</span>
+          <span>Log In — DressPath</span>
         </div>
         <div className="xp-body">
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">

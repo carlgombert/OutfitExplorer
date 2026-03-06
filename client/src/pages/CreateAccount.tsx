@@ -35,7 +35,7 @@ export default function CreateAccount() {
       <div className="xp-window w-full max-w-sm">
         <div className="xp-titlebar">
           <span className="text-sm">📝</span>
-          <span>Create Account — Wardrobe Organizer</span>
+          <span>Create Account — DressPath</span>
         </div>
         <div className="xp-body">
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
