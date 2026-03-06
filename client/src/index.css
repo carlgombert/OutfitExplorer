@@ -1,70 +1,142 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Tahoma", "Segoe UI", Geneva, Verdana, sans-serif;
 
-  /* Frutiger Aero palette */
-  --color-aero-sky: #b8e4f0;
-  --color-aero-light: #d6f0fa;
-  --color-aero-mint: #a8e6cf;
-  --color-aero-green: #6ecf94;
-  --color-aero-leaf: #4db87a;
-  --color-aero-glass: rgba(255, 255, 255, 0.55);
-  --color-aero-glass-strong: rgba(255, 255, 255, 0.78);
-  --color-aero-deep: #2a7c6f;
-  --color-aero-text: #1b3a36;
-  --color-aero-muted: #4e7a73;
-  --color-aero-border: rgba(255, 255, 255, 0.6);
-  --color-aero-shadow: rgba(0, 80, 70, 0.12);
+  /* Windows XP Luna blue palette */
+  --color-xp-blue: #0054e3;
+  --color-xp-blue-light: #3a7bef;
+  --color-xp-blue-dark: #003cc5;
+  --color-xp-title-start: #0058e6;
+  --color-xp-title-end: #3a8cff;
+  --color-xp-green: #44a843;
+  --color-xp-green-light: #5cc45b;
+  --color-xp-silver: #ece9d8;
+  --color-xp-silver-dark: #d6d2c2;
+  --color-xp-panel: #ece9d8;
+  --color-xp-window: #ffffff;
+  --color-xp-text: #000000;
+  --color-xp-muted: #544e3a;
+  --color-xp-border: #0054e3;
+  --color-xp-border-outer: #0045b5;
+  --color-xp-inset: #7f9db9;
+  --color-xp-highlight: #316ac5;
 }
 
 body {
   font-family: var(--font-sans);
   margin: 0;
   min-height: 100vh;
-  background: linear-gradient(160deg, #d6f0fa 0%, #a8e6cf 50%, #b8e4f0 100%);
-  color: var(--color-aero-text);
+  background: #3a6ea5;
+  color: var(--color-xp-text);
+  font-size: 13px;
 }
 
-/* Glassy card */
-.glass {
-  background: var(--color-aero-glass-strong);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--color-aero-border);
-  box-shadow: 0 8px 32px var(--color-aero-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  border-radius: 1rem;
+/* XP-style window panel */
+.xp-window {
+  background: var(--color-xp-panel);
+  border: 2px solid var(--color-xp-border);
+  border-radius: 8px 8px 4px 4px;
+  box-shadow: 2px 2px 8px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+  overflow: hidden;
 }
 
-.glass-light {
-  background: var(--color-aero-glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-aero-border);
-  border-radius: 0.75rem;
-}
-
-/* Glossy button */
-.btn-aero {
-  background: linear-gradient(180deg, #7ee8a8 0%, #4db87a 100%);
+/* XP title bar gradient */
+.xp-titlebar {
+  background: linear-gradient(180deg, #0997ff 0%, #0053d9 8%, #0264e6 40%, #0456cd 88%, #003daf 93%, #003299 100%);
   color: white;
   font-weight: 700;
-  padding: 0.625rem 1.5rem;
-  border-radius: 9999px;
-  box-shadow: 0 4px 14px rgba(77, 184, 122, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-  transition: all 0.2s ease;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  font-size: 13px;
+  padding: 4px 8px;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+  border-radius: 6px 6px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Inner window body */
+.xp-body {
+  background: var(--color-xp-window);
+  margin: 3px;
+  padding: 12px;
+  border: 1px solid #aca899;
+}
+
+/* XP-style card (silver panel) */
+.xp-card {
+  background: var(--color-xp-panel);
+  border: 1px solid #aca899;
+  border-radius: 3px;
+  box-shadow: inset -1px -1px 0 #fff, inset 1px 1px 0 #aca899;
+}
+
+/* XP classic button */
+.btn-xp {
+  background: linear-gradient(180deg, #fff 0%, #ece9d8 45%, #d6d2c2 100%);
+  color: #000;
+  font-weight: 600;
+  padding: 4px 16px;
+  border-radius: 3px;
+  border: 1px solid #003c74;
+  box-shadow: inset 0 1px 0 #fff, 1px 1px 2px rgba(0, 0, 0, 0.15);
   cursor: pointer;
   font-family: inherit;
-  font-size: 1rem;
+  font-size: 12px;
+  transition: all 0.1s;
 }
 
-.btn-aero:hover {
-  background: linear-gradient(180deg, #93f0ba 0%, #5cc98a 100%);
-  box-shadow: 0 6px 20px rgba(77, 184, 122, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-  transform: translateY(-1px);
+.btn-xp:hover {
+  background: linear-gradient(180deg, #fff 0%, #dde8f7 50%, #bccbdf 100%);
+  border-color: #0054e3;
 }
 
-.btn-aero:active {
-  transform: translateY(0);
+.btn-xp:active {
+  background: linear-gradient(180deg, #d6d2c2 0%, #ece9d8 100%);
+  box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+/* Green XP Start-style button */
+.btn-xp-green {
+  background: linear-gradient(180deg, #6ccd5a 0%, #44a843 50%, #338a32 100%);
+  color: white;
+  font-weight: 700;
+  padding: 6px 20px;
+  border-radius: 3px;
+  border: 1px solid #2d7c2c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 1px 1px 3px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  transition: all 0.1s;
+}
+
+.btn-xp-green:hover {
+  background: linear-gradient(180deg, #7ddc6b 0%, #52b851 50%, #3f9c3e 100%);
+}
+
+.btn-xp-green:active {
+  background: linear-gradient(180deg, #338a32 0%, #44a843 100%);
+}
+
+/* XP tab-style pill */
+.xp-tab {
+  background: var(--color-xp-panel);
+  border: 1px solid #aca899;
+  border-radius: 3px;
+  padding: 3px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.1s;
+}
+
+.xp-tab:hover {
+  background: #dde8f7;
+}
+
+.xp-tab-active {
+  background: linear-gradient(180deg, #3f8cf3 0%, #0054e3 100%);
+  color: white;
+  border-color: #003c74;
 }

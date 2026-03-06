@@ -29,26 +29,22 @@ export default function Closet() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <h1 className="text-3xl font-extrabold text-aero-deep">My Closet</h1>
-        <button onClick={handleAddPlaceholder} className="btn-aero">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <h1 className="text-lg font-bold">My Closet</h1>
+        <button onClick={handleAddPlaceholder} className="btn-xp-green">
           + Add Item
         </button>
       </div>
 
       {/* Category filter */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="flex gap-1.5 flex-wrap">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
             onClick={() => setActiveCategory(cat)}
-            className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors ${
-              activeCategory === cat
-                ? 'bg-aero-leaf text-white shadow-md'
-                : 'glass-light text-aero-deep hover:bg-white/60'
-            }`}
+            className={activeCategory === cat ? 'xp-tab xp-tab-active' : 'xp-tab'}
           >
             {cat}
           </button>
@@ -57,21 +53,21 @@ export default function Closet() {
 
       {/* Grid */}
       {filtered.length === 0 ? (
-        <div className="glass p-12 text-center text-aero-muted">
-          <p className="text-lg mb-2">No items yet</p>
-          <p className="text-sm">
+        <div className="xp-card p-8 text-center text-xp-muted">
+          <p className="text-sm mb-2">No items yet</p>
+          <p className="text-xs">
             Click <strong>"+ Add Item"</strong> to start building your closet.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {filtered.map((item) => (
-            <div key={item.id} className="glass-light p-4 flex flex-col items-center gap-2">
-              <div className="w-full aspect-square rounded-lg bg-aero-sky/40 flex items-center justify-center text-4xl">
+            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5">
+              <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center text-3xl border border-[#aca899]">
                 👕
               </div>
-              <span className="font-semibold text-sm">{item.name}</span>
-              <span className="text-xs text-aero-muted">{item.category}</span>
+              <span className="font-semibold text-xs">{item.name}</span>
+              <span className="text-[11px] text-xp-muted">{item.category}</span>
             </div>
           ))}
         </div>

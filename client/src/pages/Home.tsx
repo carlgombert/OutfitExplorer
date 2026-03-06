@@ -1,32 +1,30 @@
 import { Link } from 'react-router-dom'
 import shirtIcon from '../assets/shirt.svg'
-import cameraIcon from "../assets/camera.svg"
-import buildIcon from "../assets/build.svg"
+import cameraIcon from '../assets/camera.svg'
+import buildIcon from '../assets/build.svg'
 
 export default function Home() {
   return (
-    <div className="flex flex-col items-center text-center gap-10 pt-12">
-      {/* Hero */}
-      <div className="glass p-10 max-w-2xl w-full">
-        <h1 className="text-4xl font-extrabold mb-3 text-aero-deep">
-          Your Digital Wardrobe
-        </h1>
-        <p className="text-aero-muted text-lg leading-relaxed mb-6">
+    <div className="flex flex-col items-center gap-6">
+      {/* Hero panel */}
+      <div className="xp-card p-6 max-w-2xl w-full text-center">
+        <h1 className="text-xl font-bold mb-2">Your Digital Wardrobe</h1>
+        <p className="text-xp-muted text-sm leading-relaxed mb-4">
           Upload photos of your clothes, organize them in your closet, and build
           outfits you love.
         </p>
-        <div className="flex gap-4 justify-center flex-wrap">
-          <Link to="/closet" className="btn-aero">
+        <div className="flex gap-3 justify-center flex-wrap">
+          <Link to="/closet" className="btn-xp-green">
             Open Closet
           </Link>
-          <Link to="/outfits" className="btn-aero">
+          <Link to="/outfits" className="btn-xp">
             Build an Outfit
           </Link>
         </div>
       </div>
 
       {/* Feature cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full max-w-3xl">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-3xl">
         {[
           {
             icon: cameraIcon,
@@ -44,12 +42,12 @@ export default function Home() {
             desc: 'Mix and match pieces to create and save your favorite outfits.',
           },
         ].map((card) => (
-          <div key={card.title} className="glass-light p-6 text-center">
-            <div className="mb-3">
-              <img src={card.icon} alt="" className="w-10 h-10 mx-auto" />
+          <div key={card.title} className="xp-card p-4 text-center">
+            <div className="mb-2">
+              <img src={card.icon} alt="" className="w-8 h-8 mx-auto" />
             </div>
-            <h3 className="font-bold text-lg mb-1">{card.title}</h3>
-            <p className="text-sm text-aero-muted">{card.desc}</p>
+            <h3 className="font-bold text-sm mb-1">{card.title}</h3>
+            <p className="text-xs text-xp-muted">{card.desc}</p>
           </div>
         ))}
       </div>
