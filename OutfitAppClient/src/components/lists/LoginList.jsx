@@ -36,7 +36,7 @@ export default function LoginList({loginFunc}) {
                 </li>
 
                 <li className="list-row">
-                    <LoginPasswordInput setPassword={setPassword} />
+                    <LoginPasswordInput setPassword={setPassword}/>
                 </li>
                 <li>
                     <div style={{
@@ -44,10 +44,11 @@ export default function LoginList({loginFunc}) {
                         justifyContent: 'center',
                         alignItems: 'center',
                     }}>
-                        <button className="btn bg-base-100 m-3" onClick={login}> Login</button>
-                        <button className="btn bg-base-100 m-3" onClick={navRegister}> Create Account</button>
+                        <button className="btn bg-base-100 btn-wide m-3" onClick={login}> Login</button>
                     </div>
                 </li>
+
+                <li className="p-4 pb-2 text-xs opacity-60 tracking-wide">Don't have an account? Sign-up</li>
             </ul>
         </div>
     );
