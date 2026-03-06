@@ -5,7 +5,6 @@ const links = [
   { to: '/', label: 'Home', icon: '🏠' },
   { to: '/closet', label: 'My Closet', icon: '👕' },
   { to: '/outfits', label: 'Outfits', icon: '👔' },
-  { to: '/calendar', label: 'Calendar', icon: '📅' },
   { to: '/feed', label: 'Feed', icon: '📰' },
   { to: '/messages', label: 'Messages', icon: '💬' },
   { to: '/alerts', label: 'Alerts', icon: '🔔' },
