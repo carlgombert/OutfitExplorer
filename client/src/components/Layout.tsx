@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
 const links = [
   { to: '/', label: 'Home', icon: '🏠' },
   { to: '/closet', label: 'My Closet', icon: '👕' },
   { to: '/outfits', label: 'Outfits', icon: '👔' },
+  { to: '/calendar', label: 'Calendar', icon: '📅' },
   { to: '/feed', label: 'Feed', icon: '📰' },
   { to: '/messages', label: 'Messages', icon: '💬' },
   { to: '/alerts', label: 'Alerts', icon: '🔔' },
@@ -15,13 +16,28 @@ const links = [
 
 export default function Layout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+  }, [dark])
 
   return (
     <div className="min-h-screen flex flex-col p-2 md:p-4 gap-2">
       <div className="xp-window flex-1 flex flex-col">
-        <div className="xp-titlebar">
-          <span className="text-sm">📁</span>
-          <span>Wardrobe Organizer</span>
+        <div className="xp-titlebar justify-between">
+          <div className="flex items-center gap-1.5">
+            <span className="text-sm">📁</span>
+            <span>Wardrobe Organizer</span>
+          </div>
+          <button
+            onClick={() => setDark((d) => !d)}
+            className="text-sm opacity-80 hover:opacity-100 transition-opacity"
+            title={dark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {dark ? '☀️' : '🌙'}
+          </button>
         </div>
 
         <div className="flex flex-col md:flex-row flex-1">
@@ -48,7 +64,7 @@ export default function Layout() {
       </div>
 
       {/* ── Mobile bottom nav bar ── */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] border-t border-[#003c74] flex items-center justify-around px-1 py-1.5 safe-bottom">
+      <div className="md:hidden fixed bottom-0 inset-x-0 z-40 xp-footer bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] border-t border-[#003c74] flex items-center justify-around px-1 py-1.5 safe-bottom">
         {links.slice(0, 4).map(({ to, label, icon }) => (
           <NavLink
             key={to}
@@ -76,7 +92,7 @@ export default function Layout() {
       {mobileMenuOpen && (
         <div className="md:hidden fixed inset-0 z-30" onClick={() => setMobileMenuOpen(false)}>
           <div
-            className="absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
+            className="xp-more-drawer absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
             onClick={(e) => e.stopPropagation()}
           >
             {links.slice(4).map(({ to, label, icon }) => (
@@ -97,7 +113,7 @@ export default function Layout() {
       )}
 
       {/* Desktop taskbar footer */}
-      <div className="hidden md:flex bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] text-white text-xs py-1.5 px-4 rounded-sm items-center justify-between">
+      <div className="hidden md:flex xp-footer bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] text-white text-xs py-1.5 px-4 rounded-sm items-center justify-between">
         <span className="font-bold"></span>
         <span>Wardrobe Organizer &middot; {new Date().getFullYear()}</span>
       </div>

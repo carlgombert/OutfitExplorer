@@ -190,7 +190,14 @@ export default function Outfits() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           {pagedOutfits.map((outfit) => (
-            <div key={outfit.id} className="xp-card p-4 flex flex-col gap-2">
+            <div key={outfit.id} className="xp-card p-4 flex flex-col gap-2 relative group">
+              <button
+                onClick={() => setOutfits(prev => prev.filter(o => o.id !== outfit.id))}
+                className="absolute top-2 right-2 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer z-10"
+                title="Delete outfit"
+              >
+                ✕
+              </button>
               <div className="grid grid-cols-2 gap-1.5">
                 {outfit.items.slice(0, 4).map((item, i) => (
                   <div

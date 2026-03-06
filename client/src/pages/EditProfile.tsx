@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from 'react'
+import { useNavigate } from 'react-router-dom'
 import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
 import profilePic from '../assets/profile_picture.webp'
@@ -23,6 +24,7 @@ export default function EditProfile() {
   const [bio, setBio] = useState('')
   const [saved, setSaved] = useState(false)
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
+  const navigate = useNavigate()
 
   // Crop state
   const [cropSrc, setCropSrc] = useState<string | null>(null)
@@ -117,6 +119,20 @@ export default function EditProfile() {
           {saved && (
             <span className="text-xs text-xp-muted font-semibold">Saved ✓</span>
           )}
+        </div>
+
+        {/* Logout */}
+        <div className="border-t border-[#aca899] pt-4 mt-2">
+          <button
+            className="btn-xp text-xs w-full"
+            onClick={() => {
+              localStorage.removeItem('loggedIn')
+              localStorage.removeItem('username')
+              navigate('/login')
+            }}
+          >
+            Log Out
+          </button>
         </div>
       </div>
 

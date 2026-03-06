@@ -30,6 +30,7 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
 export default function Closet() {
   const [items, setItems] = useState<ClothingItem[]>([])
   const [activeCategory, setActiveCategory] = useState('All')
+  const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const perPage = 20
 
@@ -93,10 +94,11 @@ export default function Closet() {
     setCropping(false)
   }
 
-  const filtered =
-    activeCategory === 'All'
-      ? items
-      : items.filter((i) => i.category === activeCategory)
+  const filtered = items.filter((i) => {
+    const matchesCat = activeCategory === 'All' || i.category === activeCategory
+    const matchesSearch = !search.trim() || i.name.toLowerCase().includes(search.trim().toLowerCase())
+    return matchesCat && matchesSearch
+  })
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / perPage))
   const paged = filtered.slice((page - 1) * perPage, page * perPage)
@@ -247,6 +249,18 @@ export default function Closet() {
         </button>
       </div>
 
+      {/* Search bar */}
+      <div className="relative">
+        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xp-muted text-sm">🔍</span>
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+          placeholder="Search items…"
+          className="w-full pl-8 pr-3 py-1.5 text-sm border border-[#7f9db9] bg-white rounded-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
+        />
+      </div>
+
       {/* Category filter */}
       <div className="flex gap-1.5 flex-wrap">
         {CATEGORIES.map((cat) => (
@@ -271,7 +285,14 @@ export default function Closet() {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {paged.map((item) => (
-            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5">
+            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5 relative group">
+              <button
+                onClick={() => setItems(prev => prev.filter(i => i.id !== item.id))}
+                className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer"
+                title="Delete item"
+              >
+                ✕
+              </button>
               <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center text-3xl border border-[#aca899] overflow-hidden">
                 {item.imageUrl ? (
                   <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />

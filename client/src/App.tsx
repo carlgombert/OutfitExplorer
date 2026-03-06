@@ -10,15 +10,21 @@ import Alerts from './pages/Alerts'
 import FriendsList from './pages/FriendsList'
 import UserDetail from './pages/UserDetail'
 import Messages from './pages/Messages'
+import Login from './pages/Login'
+import CreateAccount from './pages/CreateAccount'
+import Calendar from './pages/Calendar'
 
 export default function App() {
   return (
     <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/create-account" element={<CreateAccount />} />
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         <Route path="/profile" element={<EditProfile />} />
         <Route path="/closet" element={<Closet />} />
         <Route path="/outfits" element={<Outfits />} />
+        <Route path="/calendar" element={<Calendar />} />
         <Route path="/alerts" element={<Alerts />} />
         <Route path="/feed" element={<Friends />} />
         <Route path="/friends" element={<FriendsList />} />
