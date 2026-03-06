@@ -12,7 +12,7 @@ Wardrobe Organizer lets you catalog your clothing items, build outfits by combin
 ## Features
 
 - **User authentication** — secure registration and login with bcrypt password hashing and JWT tokens
-- **Clothing management** — upload and organize clothing items with images, categories, and colors
+- **Clothing management** — upload and organize clothing items with images and categories
 - **Outfit builder** — create outfits by assigning clothing items to up to 6 slots with constraint validation
 - **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries
 - **Dockerized deployment** — one-command setup with Docker Compose for both the server and PostgreSQL database
