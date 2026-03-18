@@ -12,12 +12,12 @@ Wardrobe Organizer lets you catalog your clothing items, build outfits by combin
 
 ## Features
 
-- **User authentication** — secure registration and login with bcrypt password hashing and JWT tokens
-- **Clothing management** — upload and organize clothing items with images and categories
-- **Outfit builder** — create outfits by assigning clothing items to up to 6 slots with constraint validation
-- **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries
-- **Dockerized deployment** — one-command setup with Docker Compose for both the server and PostgreSQL database
-- **Remote deploy script** — automated server provisioning that installs Docker, decrypts secrets, and starts the stack
+- **User authentication** — secure, stateless registration and login utilizing bcrypt password hashing and JWT tokens.
+- **API Response Caching** — integrated TanStack React Query to establish a global frontend cache layer, eliminating repeated API calls and delivering app navigation with minimal loading time.
+- **Scalable Clothing Management** — dynamic image uploading with interactive canvas cropping and compression, allowing users to efficiently organize and categorize clothing data.
+- **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries.
+- **Dockerized deployment** — one-command local environment setup utilizing Docker Compose for the Node.js server and PostgreSQL container.
+- **Remote deploy script** — automated server provisioning that installs Docker, decrypts secrets, and starts the stack.
 
 ## Technologies Used
 
