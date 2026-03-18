@@ -3,7 +3,7 @@
 A full-stack web app to save, organize, and plan outfits from your wardrobe.
 
 <p align="center">
-<img src="https://github.com/carlgombert/WardrobeOrganizer/blob/main/images/2026-03-05.png"/>
+<img src="https://github.com/carlgombert/WardrobeOrganizer/blob/main/images/2026-03-18.png"/>
 </p>
 
 ## About the Project
