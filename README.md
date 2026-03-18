@@ -8,7 +8,7 @@ A full-stack web app to save, organize, and plan outfits from your wardrobe.
 
 ## About the Project
 
-Wardrobe Organizer lets you catalog your clothing items, build outfits by combining pieces into slots, and keep everything organized in one place. Upload photos of your clothes, tag them by category and color, and mix and match them into saved outfits.
+Wardrobe Organizer lets you catalog your clothing items, build outfits by combining pieces into slots, and keep everything organized in one place. Upload photos of your clothes, tag them by category, and mix and match them into saved outfits.
 
 ## Features
 
