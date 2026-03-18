@@ -8,10 +8,10 @@ const router = Router();
 const JWT_SECRET = process.env.JWT_SECRET || "";
 
 router.post("/create", async (req: Request, res: Response) => {
-  const { email, password } = req.body;
+  const { username, email, password } = req.body;
 
-  if (!email || !password) {
-    res.status(400).json({ error: "Email and password are required" });
+  if (!username || !email || !password) {
+    res.status(400).json({ error: "Username, Email and password are required" });
     return;
   }
 
@@ -24,17 +24,19 @@ router.post("/create", async (req: Request, res: Response) => {
   const hashedPassword = await bcrypt.hash(password, 10);
 
   const result = await pool.query(
-    "INSERT INTO users (email, password) VALUES ($1, $2) RETURNING id, email, created_at",
-    [email, hashedPassword],
+    "INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, email, created_at",
+    [username, email, hashedPassword],
   );
 
   const user = result.rows[0];
-  const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: "7d" });
+  const token = jwt.sign({ id: user.id, username: user.username, email: user.email }, JWT_SECRET, {
+    expiresIn: "7d",
+  });
 
   res.status(201).json({ user, token });
 });
 
-router.get("/login", async (req: Request, res: Response) => {
+router.post("/login", async (req: Request, res: Response) => {
   const { email, password } = req.body;
 
   if (!email || !password) {
@@ -51,14 +53,16 @@ router.get("/login", async (req: Request, res: Response) => {
   const result = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
 
   const user = result.rows[0];
-  const isMatch = await bcrypt.compare(password, user.password);
+  const isMatch = await bcrypt.compare(password, user.password_hash);
 
   if (!isMatch) {
     res.status(400).json({ error: "Incorrect password" });
     return;
   }
 
-  const token = jwt.sign({ id: user.id, email: user.email }, JWT_SECRET, { expiresIn: "7d" });
+  const token = jwt.sign({ id: user.id, username: user.username, email: user.email }, JWT_SECRET, {
+    expiresIn: "7d",
+  });
 
   res.status(200).json({ token });
 });

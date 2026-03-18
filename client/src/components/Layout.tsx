@@ -9,8 +9,8 @@ const links = [
   { to: '/messages', label: '/messages', icon: '💬' },
   { to: '/alerts', label: '/alerts', icon: '🔔' },
   { to: '/friends', label: '/friends', icon: '👥' },
-  { to: '/add-friends', label: '/add Friends', icon: '➕' },
-  { to: '/profile', label: '/edit Profile', icon: '⚙️' },
+  { to: '/add-friends', label: '/add friends', icon: '➕' },
+  { to: '/profile', label: '/edit profile', icon: '⚙️' },
 ]
 
 export default function Layout() {
@@ -28,7 +28,7 @@ export default function Layout() {
         <div className="xp-titlebar justify-between">
           <div className="flex items-center gap-1.5">
             <span className="text-sm">📁</span>
-            <span>DressPath</span>
+            <span>OutfitExplorer</span>
           </div>
           <button
             onClick={() => setDark((d) => !d)}
@@ -114,7 +114,7 @@ export default function Layout() {
       {/* Desktop taskbar footer */}
       <div className="hidden md:flex xp-footer bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] text-white text-xs py-1.5 px-4 rounded-sm items-center justify-between">
         <span className="font-bold"></span>
-        <span>DressPath &middot; {new Date().getFullYear()}</span>
+        <span>OutfitExplorer &middot; {new Date().getFullYear()}</span>
       </div>
 
       {/* Spacer so page content isn't hidden behind mobile bottom nav */}

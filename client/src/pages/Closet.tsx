@@ -1,13 +1,10 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { fetchItems, createItem, deleteItem } from '../api/items'
+import type { ClothingItem } from '../api/items'
 
-interface ClothingItem {
-  id: string
-  name: string
-  category: string
-  imageUrl: string
-}
 
 const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Shoes', 'Accessories']
 const ITEM_CATEGORIES = CATEGORIES.filter((c) => c !== 'All')
@@ -28,11 +25,31 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
 }
 
 export default function Closet() {
-  const [items, setItems] = useState<ClothingItem[]>([])
+  const queryClient = useQueryClient()
+  const [saving, setSaving] = useState('')
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
   const perPage = 20
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search)
+      setPage(1) // Reset page on search change
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const { data, isLoading: loadingItems, isError } = useQuery({
+    queryKey: ['items', page, perPage, activeCategory, debouncedSearch],
+    queryFn: () => fetchItems(page, perPage, activeCategory, debouncedSearch),
+    placeholderData: (prev) => prev,
+  })
+
+  const items = data?.data || []
+  const totalPages = data?.totalPages || 1
+  const loadError = isError ? 'Failed to load your closet.' : ''
 
   // Add-item form state
   const [adding, setAdding] = useState(false)
@@ -55,6 +72,9 @@ export default function Closet() {
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    // Auto-fill title from filename (strip extension), but don't overwrite what the user typed
+    const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '')
+    setItemName((prev) => prev.trim() === '' ? nameWithoutExt : prev)
     const reader = new FileReader()
     reader.onload = () => {
       setRawSrc(reader.result as string)
@@ -73,16 +93,16 @@ export default function Closet() {
     setCropping(false)
   }
 
-  function handleSaveItem() {
+  async function handleSaveItem() {
     if (!croppedSrc) return
-    const newItem: ClothingItem = {
-      id: crypto.randomUUID(),
-      name: itemName.trim() || `Item ${items.length + 1}`,
-      category: itemCategory,
-      imageUrl: croppedSrc,
+    setSaving('Saving…')
+    try {
+      await createItem(itemName.trim() || `Item ${items.length + 1}`, itemCategory, croppedSrc)
+      queryClient.invalidateQueries({ queryKey: ['items'] })
+      resetAddForm()
+    } catch {
+      setSaving('Failed to save. Please try again.')
     }
-    setItems((prev) => [...prev, newItem])
-    resetAddForm()
   }
 
   function resetAddForm() {
@@ -92,16 +112,8 @@ export default function Closet() {
     setRawSrc(null)
     setCroppedSrc(null)
     setCropping(false)
+    setSaving('')
   }
-
-  const filtered = items.filter((i) => {
-    const matchesCat = activeCategory === 'All' || i.category === activeCategory
-    const matchesSearch = !search.trim() || i.name.toLowerCase().includes(search.trim().toLowerCase())
-    return matchesCat && matchesSearch
-  })
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage))
-  const paged = filtered.slice((page - 1) * perPage, page * perPage)
 
   /* ── Add Item View ── */
   if (adding) {
@@ -178,13 +190,16 @@ export default function Closet() {
         </div>
 
         {/* Actions */}
+        {saving && saving !== 'Saving…' && (
+          <p className="text-xs text-red-600 font-semibold">{saving}</p>
+        )}
         <div className="flex gap-2">
           <button
             onClick={handleSaveItem}
-            disabled={!croppedSrc}
+            disabled={!croppedSrc || saving === 'Saving…'}
             className="btn-xp-green disabled:opacity-50"
           >
-            Save Item
+            {saving === 'Saving…' ? 'Saving…' : 'Save Item'}
           </button>
           <button onClick={resetAddForm} className="btn-xp">
             Cancel
@@ -255,7 +270,7 @@ export default function Closet() {
         <input
           type="text"
           value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1) }}
+          onChange={(e) => setSearch(e.target.value)}
           placeholder="Search items…"
           className="w-full pl-8 pr-3 py-1.5 text-sm border border-[#7f9db9] bg-white rounded-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
         />
@@ -275,7 +290,11 @@ export default function Closet() {
       </div>
 
       {/* Grid */}
-      {filtered.length === 0 ? (
+      {loadingItems ? (
+        <div className="xp-card p-8 text-center text-xp-muted text-sm">Loading your closet…</div>
+      ) : loadError ? (
+        <div className="xp-card p-8 text-center text-red-600 text-sm font-semibold">{loadError}</div>
+      ) : items.length === 0 ? (
         <div className="xp-card p-8 text-center text-xp-muted">
           <p className="text-sm mb-2">No items yet</p>
           <p className="text-xs">
@@ -284,18 +303,26 @@ export default function Closet() {
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-          {paged.map((item) => (
+          {items.map((item) => (
             <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5 relative group">
               <button
-                onClick={() => setItems(prev => prev.filter(i => i.id !== item.id))}
+                onClick={async () => {
+                  if (!window.confirm('Are you sure you want to delete this item?')) return;
+                  try {
+                    await deleteItem(item.id)
+                    queryClient.invalidateQueries({ queryKey: ['items'] })
+                  } catch (err) {
+                    alert('Failed to delete item')
+                  }
+                }}
                 className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer"
                 title="Delete item"
               >
                 ✕
               </button>
               <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center text-3xl border border-[#aca899] overflow-hidden">
-                {item.imageUrl ? (
-                  <img src={item.imageUrl} alt={item.name} className="w-full h-full object-cover" />
+                {item.image_data ? (
+                  <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" />
                 ) : (
                   '👕'
                 )}
@@ -308,7 +335,7 @@ export default function Closet() {
       )}
 
       {/* Pagination */}
-      {filtered.length > perPage && (
+      {totalPages > 1 && (
         <div className="flex items-center justify-center gap-2 pt-2">
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}

@@ -1,0 +1,86 @@
+import { Router, Request, Response } from "express";
+import pool from "../db";
+import getUserId from "../util/userid";
+
+const router = Router();
+
+router.post("/", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { name, category, image } = req.body;
+
+  if (!name || !category || !image) {
+    res.status(400).json({ error: "name, category, and image are required" });
+    return;
+  }
+
+  const result = await pool.query(
+    "INSERT INTO clothing_items (user_id, name, category, image_data) VALUES ($1, $2, $3, $4) RETURNING id, name, category, image_data, created_at",
+    [user_id, name, category, image],
+  );
+
+  res.status(201).json(result.rows[0]);
+});
+
+router.get("/", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const page = parseInt(String(req.query.page)) || 1;
+  const size = parseInt(String(req.query.size)) || 10;
+  const offset = (page - 1) * size;
+  const category = req.query.category as string;
+  const search = req.query.search as string;
+
+  let baseQuery = "FROM clothing_items WHERE user_id = $1";
+  const params: any[] = [user_id];
+
+  if (category && category !== "All") {
+    params.push(category);
+    baseQuery += ` AND category = $${params.length}`;
+  }
+
+  if (search && search.trim() !== "") {
+    params.push(`%${search.trim()}%`);
+    baseQuery += ` AND name ILIKE $${params.length}`;
+  }
+
+  const countResult = await pool.query(`SELECT COUNT(*) ${baseQuery}`, params);
+  const count = parseInt(countResult.rows[0].count);
+
+  const items = await pool.query(
+    `SELECT * ${baseQuery} ORDER BY created_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+    [...params, size, offset],
+  );
+
+  res.json({
+    data: items.rows,
+    page,
+    size,
+    totalItems: count,
+    totalPages: Math.ceil(count / size),
+  });
+});
+
+router.delete("/:id", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { id } = req.params;
+
+  await pool.query("DELETE FROM clothing_items WHERE id = $1 AND user_id = $2", [id, user_id]);
+
+  res.status(204).send();
+});
+
+export default router;

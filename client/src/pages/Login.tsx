@@ -1,24 +1,31 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 
 export default function Login() {
   const [email, setEmail] = useState('')
-  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const { login } = useAuth()
   const navigate = useNavigate()
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!email.trim() || !username.trim() || !password.trim()) {
+    if (!email.trim() || !password.trim()) {
       setError('Please fill in all fields.')
       return
     }
-    // Mock login — just store in localStorage
-    localStorage.setItem('loggedIn', 'true')
-    localStorage.setItem('email', email.trim())
-    localStorage.setItem('username', username.trim())
-    navigate('/')
+    setLoading(true)
+    setError('')
+    try {
+      await login(email.trim(), password)
+      navigate('/')
+    } catch {
+      setError('Invalid email or password.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -26,7 +33,7 @@ export default function Login() {
       <div className="xp-window w-full max-w-sm">
         <div className="xp-titlebar">
           <span className="text-sm">🔑</span>
-          <span>Log In — DressPath</span>
+          <span>Log In — OutfitExplorer</span>
         </div>
         <div className="xp-body">
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -36,16 +43,6 @@ export default function Login() {
                 type="email"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setError('') }}
-                className="px-3 py-1.5 text-sm border border-[#7f9db9] bg-white rounded-sm focus:outline-none focus:border-xp-blue"
-              />
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-semibold">Username</label>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => { setUsername(e.target.value); setError('') }}
                 className="px-3 py-1.5 text-sm border border-[#7f9db9] bg-white rounded-sm focus:outline-none focus:border-xp-blue"
               />
             </div>
@@ -62,8 +59,8 @@ export default function Login() {
 
             {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
 
-            <button type="submit" className="btn-xp-green">
-              Log In
+            <button type="submit" className="btn-xp-green" disabled={loading}>
+              {loading ? 'Logging in…' : 'Log In'}
             </button>
 
             <p className="text-xs text-center text-xp-muted">

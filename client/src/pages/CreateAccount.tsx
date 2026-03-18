@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 
 export default function CreateAccount() {
   const [email, setEmail] = useState('')
@@ -7,9 +8,11 @@ export default function CreateAccount() {
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const { register } = useAuth()
   const navigate = useNavigate()
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!email.trim() || !username.trim() || !password || !confirm) {
       setError('Please fill in all fields.')
@@ -23,11 +26,16 @@ export default function CreateAccount() {
       setError('Password must be at least 6 characters.')
       return
     }
-    // Mock account creation
-    localStorage.setItem('loggedIn', 'true')
-    localStorage.setItem('email', email.trim())
-    localStorage.setItem('username', username.trim())
-    navigate('/')
+    setLoading(true)
+    setError('')
+    try {
+      await register(email.trim(), password, username.trim())
+      navigate('/')
+    } catch {
+      setError('Could not create account. Please try again.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -35,7 +43,7 @@ export default function CreateAccount() {
       <div className="xp-window w-full max-w-sm">
         <div className="xp-titlebar">
           <span className="text-sm">📝</span>
-          <span>Create Account — DressPath</span>
+          <span>Create Account — OutfitExplorer</span>
         </div>
         <div className="xp-body">
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -81,8 +89,8 @@ export default function CreateAccount() {
 
             {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
 
-            <button type="submit" className="btn-xp-green">
-              Create Account
+            <button type="submit" className="btn-xp-green" disabled={loading}>
+              {loading ? 'Creating account…' : 'Create Account'}
             </button>
 
             <p className="text-xs text-center text-xp-muted">

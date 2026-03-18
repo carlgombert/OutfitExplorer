@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import Layout from './components/Layout'
+import ProtectedRoute from './components/ProtectedRoute'
 import Home from './pages/Home'
 import Closet from './pages/Closet'
 import Outfits from './pages/Outfits'
@@ -17,20 +18,25 @@ import Calendar from './pages/Calendar'
 export default function App() {
   return (
     <Routes>
+      {/* Public routes */}
       <Route path="/login" element={<Login />} />
       <Route path="/create-account" element={<CreateAccount />} />
-      <Route element={<Layout />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/profile" element={<EditProfile />} />
-        <Route path="/closet" element={<Closet />} />
-        <Route path="/outfits" element={<Outfits />} />
-        <Route path="/calendar" element={<Calendar />} />
-        <Route path="/alerts" element={<Alerts />} />
-        <Route path="/feed" element={<Friends />} />
-        <Route path="/friends" element={<FriendsList />} />
-        <Route path="/add-friends" element={<AddFriends />} />
-        <Route path="/messages" element={<Messages />} />
-        <Route path="/user/:username" element={<UserDetail />} />
+
+      {/* Protected routes — redirect to /login if not authenticated */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/profile" element={<EditProfile />} />
+          <Route path="/closet" element={<Closet />} />
+          <Route path="/outfits" element={<Outfits />} />
+          <Route path="/calendar" element={<Calendar />} />
+          <Route path="/alerts" element={<Alerts />} />
+          <Route path="/feed" element={<Friends />} />
+          <Route path="/friends" element={<FriendsList />} />
+          <Route path="/add-friends" element={<AddFriends />} />
+          <Route path="/messages" element={<Messages />} />
+          <Route path="/user/:username" element={<UserDetail />} />
+        </Route>
       </Route>
     </Routes>
   )

@@ -1,32 +1,119 @@
+-- ── Users ────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS users (
-  id          SERIAL PRIMARY KEY,
-  email       VARCHAR(255) UNIQUE NOT NULL,
-  password    VARCHAR(255) NOT NULL,
-  created_at  TIMESTAMP DEFAULT NOW()
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email           VARCHAR(255) NOT NULL UNIQUE,
+    username        VARCHAR(50)  NOT NULL UNIQUE,
+    password_hash   TEXT         NOT NULL,
+    bio             TEXT,
+    avatar_data      TEXT,
+    is_private      BOOLEAN      NOT NULL DEFAULT FALSE,
+    created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
+-- ── Clothing Items (Closet) ───────────────────────────────────
 CREATE TABLE IF NOT EXISTS clothing_items (
-  id          SERIAL PRIMARY KEY,
-  user_id     INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  name        VARCHAR(100),
-  category    VARCHAR(50),
-  color       VARCHAR(50),
-  image_url   VARCHAR(500) NOT NULL,
-  created_at  TIMESTAMP DEFAULT NOW()
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name        VARCHAR(100) NOT NULL,
+    category    VARCHAR(50)  NOT NULL CHECK (category IN ('Tops','Bottoms','Shoes','Accessories')),
+    image_data   TEXT         NOT NULL,
+    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_clothing_items_user ON clothing_items(user_id);
+CREATE INDEX IF NOT EXISTS idx_clothing_items_category ON clothing_items(user_id, category);
+
+-- ── Outfits ───────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS outfits (
-  id          SERIAL PRIMARY KEY,
-  user_id     INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  name        VARCHAR(100) NOT NULL,
-  created_at  TIMESTAMP DEFAULT NOW()
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID         NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name        VARCHAR(100) NOT NULL,
+    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_outfits_user ON outfits(user_id);
+
+-- ── Outfit → Clothing Item (many-to-many) ─────────────────────
 CREATE TABLE IF NOT EXISTS outfit_items (
-  id               SERIAL PRIMARY KEY,
-  outfit_id        INTEGER REFERENCES outfits(id) ON DELETE CASCADE,
-  clothing_item_id INTEGER REFERENCES clothing_items(id) ON DELETE CASCADE,
-  slot             INTEGER CHECK (slot BETWEEN 1 AND 6),
-  UNIQUE (outfit_id, slot),
-  UNIQUE (outfit_id, clothing_item_id)
+    outfit_id           UUID NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+    clothing_item_id    UUID NOT NULL REFERENCES clothing_items(id) ON DELETE CASCADE,
+    position            SMALLINT NOT NULL DEFAULT 0,   -- display order within outfit
+    PRIMARY KEY (outfit_id, clothing_item_id)
 );
+
+-- ── Calendar (outfit planned per date) ────────────────────────
+CREATE TABLE IF NOT EXISTS calendar_entries (
+    id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    outfit_id   UUID        NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+    planned_date DATE       NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (user_id, planned_date)              -- one outfit per user per day
+);
+
+CREATE INDEX IF NOT EXISTS idx_calendar_user_month ON calendar_entries(user_id, planned_date);
+
+-- ── Friends ───────────────────────────────────────────────────
+-- status: 'pending' (requester → addressee) | 'accepted' | 'declined'
+CREATE TABLE IF NOT EXISTS friendships (
+    id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    requester_id    UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    addressee_id    UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status          VARCHAR(10) NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending','accepted','declined')),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK (requester_id <> addressee_id),
+    UNIQUE (requester_id, addressee_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_friendships_addressee ON friendships(addressee_id, status);
+CREATE INDEX IF NOT EXISTS idx_friendships_requester ON friendships(requester_id, status);
+
+-- ── Outfit Likes ──────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS outfit_likes (
+    user_id     UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    outfit_id   UUID        NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, outfit_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_outfit_likes_outfit ON outfit_likes(outfit_id);
+
+-- ── Outfit Comments ───────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS outfit_comments (
+    id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    outfit_id   UUID        NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+    user_id     UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body        TEXT        NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_outfit_comments_outfit ON outfit_comments(outfit_id, created_at);
+
+-- ── Messages ──────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS conversations (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- normalized participant list (supports future group DMs)
+CREATE TABLE IF NOT EXISTS conversation_participants (
+    conversation_id UUID NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (conversation_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_conv_participants_user ON conversation_participants(user_id);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+    conversation_id UUID        NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    sender_id       UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body            TEXT        NOT NULL,
+    sent_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, sent_at);
