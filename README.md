@@ -1,22 +1,22 @@
 # Wardrobe Organizer
 
-A full-stack web app to save, organize, and plan outfits from your wardrobe.
+A full-stack web app to save, organize, and share outfits from your wardrobe.
 
 <p align="center">
-<img src="https://github.com/carlgombert/WardrobeOrganizer/blob/main/images/2026-03-05.png"/>
+<img src="https://github.com/carlgombert/WardrobeOrganizer/blob/main/images/2026-03-18.png"/>
 </p>
 
 ## About the Project
 
-Wardrobe Organizer lets you catalog your clothing items, build outfits by combining pieces into slots, and keep everything organized in one place. Upload photos of your clothes, tag them by category and color, and mix and match them into saved outfits.
+Wardrobe Organizer lets you catalog your clothing items, build outfits by combining pieces into slots, and keep everything organized in one place. Upload photos of your clothes, tag them by category, and mix and match them into saved outfits.
 
 ## Features
 
-- **User authentication** — secure registration and login with bcrypt password hashing and JWT tokens
-- **Clothing management** — upload and organize clothing items with images and categories
-- **Outfit builder** — create outfits by assigning clothing items to up to 6 slots with constraint validation
-- **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries
-- **Dockerized deployment** — one-command setup with Docker Compose for both the server and PostgreSQL database
+- **User authentication** — secure, stateless registration and login utilizing bcrypt password hashing and JWT tokens.
+- **API Response Caching** — integrated TanStack React Query to establish a global frontend cache layer, eliminating repeated API calls and delivering app navigation with minimal loading time.
+- **Scalable Clothing Management** — dynamic image uploading with interactive canvas cropping and compression, allowing users to efficiently organize and categorize clothing data.
+- **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries.
+- **Dockerized deployment** — one-command local environment setup utilizing Docker Compose for the Node.js server and PostgreSQL container.
 - **Automated Testing** — comprehensive unit and integration test suite using Vitest and Supertest
 
 ## Technologies Used
