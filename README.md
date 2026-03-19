@@ -17,7 +17,7 @@ Wardrobe Organizer lets you catalog your clothing items, build outfits by combin
 - **Outfit builder** — create outfits by assigning clothing items to up to 6 slots with constraint validation
 - **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries
 - **Dockerized deployment** — one-command setup with Docker Compose for both the server and PostgreSQL database
-- **Remote deploy script** — automated server provisioning that installs Docker, decrypts secrets, and starts the stack
+- **Automated Testing** — comprehensive unit and integration test suite using Vitest and Supertest
 
 ## Technologies Used
 
@@ -25,6 +25,7 @@ Wardrobe Organizer lets you catalog your clothing items, build outfits by combin
 | -------- | ------------------------------- |
 | Frontend | React, TypeScript, Vite, Tailwind CSS |
 | Server   | Node.js, Express.js, TypeScript |
+| Testing  | Vitest, Supertest              |
 | Database | PostgreSQL                      |
 | Infra    | Docker, Docker Compose          |
 
@@ -62,4 +63,18 @@ From the `client/` directory:
 ```bash
 npm install
 npm run dev
+```
+
+### Testing
+
+To run the backend test suite, navigate to the `server/` directory and run:
+
+```bash
+npm run test:run
+```
+
+To see test coverage:
+
+```bash
+npm run test:coverage
 ```
