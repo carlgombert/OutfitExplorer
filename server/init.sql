@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS outfits (
 
 CREATE INDEX IF NOT EXISTS idx_outfits_user ON outfits(user_id);
 
--- ── Outfit → Clothing Item (many-to-many) ─────────────────────
+-- ── Outfit -> Clothing Item (many-to-many) ─────────────────────
 CREATE TABLE IF NOT EXISTS outfit_items (
     outfit_id           UUID NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
     clothing_item_id    UUID NOT NULL REFERENCES clothing_items(id) ON DELETE CASCADE,
@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS calendar_entries (
 CREATE INDEX IF NOT EXISTS idx_calendar_user_month ON calendar_entries(user_id, planned_date);
 
 -- ── Friends ───────────────────────────────────────────────────
--- status: 'pending' (requester → addressee) | 'accepted' | 'declined'
+-- status: 'pending' (requester -> addressee) | 'accepted' | 'declined'
 CREATE TABLE IF NOT EXISTS friendships (
     id              UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     requester_id    UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
