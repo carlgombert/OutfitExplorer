@@ -1,32 +1,26 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext';
 
 export default function Layout() {
   const { username } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [dark, setDark] = useState(() => localStorage.getItem('theme') === 'dark')
-
+  
   const links = [
     { to: '/', label: '/home', icon: '🏠' },
     { to: '/closet', label: '/closet', icon: '👕' },
     { to: '/outfits', label: '/outfits', icon: '👔' },
     /*
     Add in future updates
+    { to: '/feed', label: '/feed', icon: '📰' },
     { to: '/messages', label: '/messages', icon: '💬' },
     { to: '/alerts', label: '/alerts', icon: '🔔' },
     { to: '/friends', label: '/friends', icon: '👥' },
     { to: '/add-friends', label: '/add friends', icon: '➕' },
      */
-    { to: '/feed', label: '/feed', icon: '📰' },
     { to: '/user/' + (username || ''), label: '/profile', icon: '👤' },
     { to: '/edit_profile', label: '/settings', icon: '⚙️' },
   ]
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-  }, [dark])
 
   return (
     <div className="min-h-screen flex flex-col p-2 md:p-4 gap-2">
@@ -36,13 +30,7 @@ export default function Layout() {
             <span className="text-sm">📁</span>
             <span>OutfitExplorer</span>
           </div>
-          <button
-            onClick={() => setDark((d) => !d)}
-            className="text-sm opacity-80 hover:opacity-100 transition-opacity"
-            title={dark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          >
-            {dark ? '☀️' : '🌙'}
-          </button>
+          {/* Theme toggle moved to settings */}
         </div>
 
         <div className="flex flex-col md:flex-row flex-1">

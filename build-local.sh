@@ -2,7 +2,7 @@
 set -e
 
 # --- CONFIGURATION ---
-DOCKER_USER="carlgombert" # REPLACE with your Docker Hub username
+DOCKER_USER="carlgombert"
 IMAGE_NAME="wardrobe-app"
 # ---------------------
 
