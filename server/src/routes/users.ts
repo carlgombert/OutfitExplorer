@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import pool from "../db";
+import getUserId from "../util/userid";
 
 const router = Router();
 
@@ -15,9 +16,17 @@ router.post("/create", async (req: Request, res: Response) => {
     return;
   }
 
-  const existing = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
-  if (existing.rows.length > 0) {
+  const existing_email = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
+  if (existing_email.rows.length > 0) {
     res.status(409).json({ error: "A user with this email already exists" });
+    return;
+  }
+
+  const existing_username = await pool.query("SELECT id FROM users WHERE username = $1", [
+    username,
+  ]);
+  if (existing_username.rows.length > 0) {
+    res.status(409).json({ error: "A user with this username already exists" });
     return;
   }
 
@@ -33,7 +42,7 @@ router.post("/create", async (req: Request, res: Response) => {
     expiresIn: "7d",
   });
 
-  res.status(201).json({ user, token });
+  res.status(201).json({ token, username: user.username });
 });
 
 router.post("/login", async (req: Request, res: Response) => {
@@ -64,7 +73,149 @@ router.post("/login", async (req: Request, res: Response) => {
     expiresIn: "7d",
   });
 
-  res.status(200).json({ token });
+  res.status(200).json({ token, username: user.username });
+});
+
+router.post("/edit", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { username, bio, is_private, avatar_data } = req.body;
+
+  const updates: string[] = [];
+  const values: any[] = [];
+  let paramIdx = 1;
+
+  if (username !== undefined) {
+    const existing = await pool.query("SELECT id FROM users WHERE username = $1 AND id != $2", [
+      username,
+      user_id,
+    ]);
+    if (existing.rows.length > 0) {
+      res.status(409).json({ error: "A user with this username already exists" });
+      return;
+    }
+    updates.push(`username = $${paramIdx++}`);
+    values.push(username);
+  }
+
+  if (bio !== undefined) {
+    updates.push(`bio = $${paramIdx++}`);
+    values.push(bio);
+  }
+
+  if (is_private !== undefined) {
+    updates.push(`is_private = $${paramIdx++}`);
+    values.push(is_private);
+  }
+
+  if (avatar_data !== undefined) {
+    updates.push(`avatar_data = $${paramIdx++}`);
+    values.push(avatar_data);
+  }
+
+  if (updates.length > 0) {
+    values.push(user_id);
+    const query = `UPDATE users SET ${updates.join(", ")}, updated_at = NOW() WHERE id = $${paramIdx++} RETURNING *`;
+    const result = await pool.query(query, values);
+    const user = result.rows[0];
+    delete user.password_hash;
+    res.status(200).json(user);
+  } else {
+    const result = await pool.query("SELECT * FROM users WHERE id = $1", [user_id]);
+    const user = result.rows[0];
+    delete user.password_hash;
+    res.status(200).json(user);
+  }
+});
+
+router.get("/me", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const result = await pool.query("SELECT * FROM users WHERE id = $1", [user_id]);
+  if (result.rows.length === 0) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  const user = result.rows[0];
+  delete user.password_hash;
+
+  res.status(200).json(user);
+});
+
+router.get("/:id", async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const result = await pool.query(
+    "SELECT id, username, bio, avatar_data, is_private, created_at FROM users WHERE id = $1",
+    [id],
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  const user = result.rows[0];
+  res.status(200).json(user);
+});
+
+router.get("/username/:username", async (req: Request, res: Response) => {
+  const { username } = req.params;
+
+  const result = await pool.query(
+    "SELECT id, username, bio, avatar_data, is_private, created_at FROM users WHERE username = $1",
+    [username],
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  const user = result.rows[0];
+  res.status(200).json(user);
+});
+
+router.get("/", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const size = 15;
+  const search = req.query.search as string;
+
+  let baseQuery = "FROM users ";
+  const params: any[] = [user_id];
+
+  if (search && search.trim() !== "") {
+    params.push(`%${search.trim()}%`);
+    baseQuery += ` AND username ILIKE $${params.length}`;
+  }
+
+  const countResult = await pool.query(`SELECT COUNT(*) ${baseQuery}`, params);
+  const count = parseInt(countResult.rows[0].count);
+
+  const items = await pool.query(`SELECT * ${baseQuery} DESC LIMIT $${params.length + 1}`, [
+    ...params,
+    size,
+  ]);
+
+  res.json({
+    data: items.rows,
+    size,
+    totalItems: count,
+  });
 });
 
 export default router;

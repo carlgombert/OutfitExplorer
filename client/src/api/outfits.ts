@@ -69,3 +69,11 @@ export async function deleteOutfit(id: string): Promise<void> {
   })
   if (!res.ok) throw new Error('Failed to delete outfit')
 }
+
+export async function fetchUserOutfits(userId: string): Promise<Outfit[]> {
+  const res = await fetch(`${API_BASE}/outfits/user/${userId}`, {
+    headers: authHeaders(),
+  })
+  if (!res.ok) throw new Error('Failed to fetch user outfits')
+  return res.json()
+}

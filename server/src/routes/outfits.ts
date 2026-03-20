@@ -161,4 +161,37 @@ router.delete("/:id", async (req: Request, res: Response) => {
   res.status(204).send();
 });
 
+router.get("/user/:userId", async (req: Request, res: Response) => {
+  const { userId } = req.params;
+
+  const result = await pool.query(
+    `SELECT
+       o.id,
+       o.name,
+       o.created_at,
+       o.updated_at,
+       COALESCE(
+         json_agg(
+           json_build_object(
+             'id',         ci.id,
+             'name',       ci.name,
+             'category',   ci.category,
+             'image_data', ci.image_data,
+             'position',   oi.position
+           ) ORDER BY oi.position
+         ) FILTER (WHERE ci.id IS NOT NULL),
+         '[]'
+       ) AS items
+     FROM outfits o
+     LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
+     LEFT JOIN clothing_items ci ON ci.id = oi.clothing_item_id
+     WHERE o.user_id = $1
+     GROUP BY o.id
+     ORDER BY o.created_at DESC`,
+    [userId],
+  );
+
+  res.json(result.rows);
+});
+
 export default router;

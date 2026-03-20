@@ -26,7 +26,7 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
-          <Route path="/profile" element={<EditProfile />} />
+          <Route path="/edit_profile" element={<EditProfile />} />
           <Route path="/closet" element={<Closet />} />
           <Route path="/outfits" element={<Outfits />} />
           <Route path="/calendar" element={<Calendar />} />

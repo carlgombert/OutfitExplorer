@@ -1,6 +1,9 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { fetchUserProfile, updateUserProfile } from '../api/auth'
+import type { UserProfile } from '../api/auth'
 import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
 import profilePic from '../assets/profile_picture.webp'
@@ -21,13 +24,47 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
 }
 
 export default function EditProfile() {
-  const [username, setUsername] = useState('my_username')
-  const [bio, setBio] = useState('')
-  const [privateProfile, setPrivateProfile] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
   const navigate = useNavigate()
   const { logout } = useAuth()
+  const queryClient = useQueryClient()
+
+  // Fetch profile data
+  const { data: profile, isLoading, error: fetchError } = useQuery({
+    queryKey: ['profile'],
+    queryFn: fetchUserProfile,
+  })
+
+  // Profile mutation
+  const updateMutation = useMutation({
+    mutationFn: updateUserProfile,
+    onSuccess: (data) => {
+      queryClient.setQueryData(['profile'], data)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+      setError(null)
+    },
+    onError: (err: Error) => {
+      setError(err.message)
+    }
+  })
+
+  // Local form state
+  const [username, setUsername] = useState('')
+  const [bio, setBio] = useState('')
+  const [isPrivate, setIsPrivate] = useState(false)
+  const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Sync local state when data is loaded
+  useEffect(() => {
+    if (profile) {
+      setUsername(profile.username)
+      setBio(profile.bio || '')
+      setIsPrivate(profile.is_private)
+      setAvatarSrc(profile.avatar_data || null)
+    }
+  }, [profile])
 
   // Crop state
   const [cropSrc, setCropSrc] = useState<string | null>(null)
@@ -51,7 +88,6 @@ export default function EditProfile() {
       setZoom(1)
     }
     reader.readAsDataURL(file)
-    // Reset so the same file can be re-selected
     e.target.value = ''
   }
 
@@ -63,12 +99,19 @@ export default function EditProfile() {
   }
 
   const handleSave = () => {
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    updateMutation.mutate({
+      username,
+      bio,
+      is_private: isPrivate,
+      avatar_data: avatarSrc || undefined
+    })
   }
 
+  if (isLoading) return <div className="p-10 text-center">Loading profile...</div>
+  if (fetchError) return <div className="p-10 text-center text-red-500">Error: {(fetchError as Error).message}</div>
+
   return (
-    <div className="space-y-4 max-w-md mx-auto">
+    <div className="space-y-4 max-w-md mx-auto pb-10">
       <h1 className="text-lg font-bold">Edit Profile</h1>
 
       <div className="xp-card p-5 flex flex-col gap-4">
@@ -77,7 +120,7 @@ export default function EditProfile() {
           <img
             src={avatarSrc || profilePic}
             alt="Profile"
-            className="w-20 h-20 rounded-full border-2 border-[#aca899] object-cover"
+            className="w-20 h-20 rounded-full border-2 border-[#aca899] object-cover bg-white"
           />
           <input
             ref={fileRef}
@@ -90,6 +133,12 @@ export default function EditProfile() {
             Change Picture
           </button>
         </div>
+
+        {error && (
+          <div className="text-xs text-red-600 font-semibold bg-red-50 p-2 border border-red-200 rounded">
+            {error}
+          </div>
+        )}
 
         {/* Username */}
         <div className="flex flex-col gap-1">
@@ -108,7 +157,7 @@ export default function EditProfile() {
           <textarea
             value={bio}
             onChange={(e) => setBio(e.target.value)}
-            placeholder="Tell us about your style..."
+            placeholder="Tell us about yourself..."
             rows={3}
             className="px-3 py-1.5 text-sm border border-[#7f9db9] bg-white rounded-sm resize-none focus:outline-none focus:border-xp-blue"
           />
@@ -118,29 +167,31 @@ export default function EditProfile() {
         <div className="flex items-center justify-between gap-3 py-1">
           <div className="flex flex-col">
             <span className="text-xs font-semibold">Private Profile</span>
-            <span className="text-[11px] text-xp-muted">Only friends can see your outfits</span>
+            <span className="text-[11px] text-xp-muted text-left">Only friends can see your outfits</span>
           </div>
           <button
-            onClick={() => setPrivateProfile(p => !p)}
-            className={`relative w-10 h-5 rounded-full transition-colors ${
-              privateProfile ? 'bg-xp-blue' : 'bg-[#aca899]'
-            }`}
+            onClick={() => setIsPrivate(p => !p)}
+            className={`relative w-10 h-5 rounded-full transition-colors ${isPrivate ? 'bg-xp-blue' : 'bg-[#aca899]'
+              }`}
           >
             <span
-              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                privateProfile ? 'translate-x-5' : ''
-              }`}
+              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${isPrivate ? 'translate-x-5' : ''
+                }`}
             />
           </button>
         </div>
 
         {/* Save */}
         <div className="flex items-center gap-3">
-          <button className="btn-xp-green" onClick={handleSave}>
-            Save Changes
+          <button
+            className="btn-xp-green disabled:opacity-50"
+            onClick={handleSave}
+            disabled={updateMutation.isPending}
+          >
+            {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
           </button>
           {saved && (
-            <span className="text-xs text-xp-muted font-semibold">Saved ✓</span>
+            <span className="text-xs text-green-600 font-bold">Saved ✓</span>
           )}
         </div>
 
@@ -160,15 +211,14 @@ export default function EditProfile() {
 
       {/* ── Crop Modal ── */}
       {cropSrc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="xp-window w-[90vw] max-w-md flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="xp-window w-full max-w-sm flex flex-col">
             <div className="xp-titlebar">
               <span className="text-sm">🖼️</span>
               <span>Crop Profile Picture</span>
             </div>
             <div className="xp-body flex flex-col gap-3">
-              {/* Cropper area */}
-              <div className="relative w-full" style={{ height: 300 }}>
+              <div className="relative w-full" style={{ height: 260 }}>
                 <Cropper
                   image={cropSrc}
                   crop={crop}
@@ -181,7 +231,6 @@ export default function EditProfile() {
                 />
               </div>
 
-              {/* Zoom slider */}
               <div className="flex items-center gap-2">
                 <label className="text-xs font-semibold shrink-0">Zoom</label>
                 <input
@@ -195,12 +244,11 @@ export default function EditProfile() {
                 />
               </div>
 
-              {/* Actions */}
               <div className="flex gap-2 justify-end">
-                <button className="btn-xp" onClick={() => setCropSrc(null)}>
+                <button className="btn-xp px-4" onClick={() => setCropSrc(null)}>
                   Cancel
                 </button>
-                <button className="btn-xp-green" onClick={handleCropSave}>
+                <button className="btn-xp-green px-4" onClick={handleCropSave}>
                   Save
                 </button>
               </div>

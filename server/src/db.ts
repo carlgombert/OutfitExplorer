@@ -8,4 +8,6 @@ const pool = new Pool({
   database: process.env.DB_NAME || "wardrobe",
 });
 
+console.log(`Connecting to database: ${pool.options.database} on ${pool.options.host}:${pool.options.port} as ${pool.options.user}`);
+
 export default pool;
