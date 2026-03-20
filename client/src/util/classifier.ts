@@ -1,7 +1,6 @@
-import * as mobilenet from '@tensorflow-models/mobilenet'
-import '@tensorflow/tfjs'
+declare const mobilenet: any;
 
-let model: mobilenet.MobileNet | null = null
+let model: any = null
 
 /**
  * Pre-loads the MobileNet model.
