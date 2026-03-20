@@ -9,7 +9,7 @@ const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Shoes', 'Accessories']
 
 export default function Outfits() {
   const queryClient = useQueryClient()
-  
+
   // Outfit list state
   const [page, setPage] = useState(1)
   const perPage = 9
@@ -17,7 +17,7 @@ export default function Outfits() {
   // View state
   const [creating, setCreating] = useState(false)
   const [viewingOutfit, setViewingOutfit] = useState<Outfit | null>(null)
-  
+
   // Create form state
   const [outfitName, setOutfitName] = useState('')
   const [selectedItems, setSelectedItems] = useState<ClothingItem[]>([])
@@ -56,7 +56,7 @@ export default function Outfits() {
 
   const outfits = outfitsData?.data || []
   const totalPages = outfitsData?.meta.totalPages || 1
-  
+
   const closetItems = itemsData?.data || []
   const pickerTotalPages = itemsData?.totalPages || 1
 
@@ -219,7 +219,7 @@ export default function Outfits() {
 
         {/* Detail Title */}
         <div className="xp-card p-6 flex flex-col items-center gap-2 text-center bg-white">
-          <h1 className="text-2xl font-bold text-[#222]">{viewingOutfit.name}</h1>
+          <h1 className="text-2xl font-bold ">{viewingOutfit.name}</h1>
           <div className="text-xs text-xp-muted font-semibold">
             Created on {new Date(viewingOutfit.created_at).toLocaleDateString()} • {viewingOutfit.items.length} item{viewingOutfit.items.length !== 1 ? 's' : ''}
           </div>

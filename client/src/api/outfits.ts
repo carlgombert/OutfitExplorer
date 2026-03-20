@@ -1,4 +1,4 @@
-import { authHeaders } from './auth'
+import { authHeaders, apiFetch } from './auth'
 import type { ClothingItem } from './items'
 
 // Use relative path '/api' in production (served from same origin), 
@@ -34,7 +34,7 @@ export async function fetchOutfits(
   })
   if (search.trim()) q.set('search', search.trim())
 
-  const res = await fetch(`${API_BASE}/outfits?${q.toString()}`, {
+  const res = await apiFetch(`${API_BASE}/outfits?${q.toString()}`, {
     headers: authHeaders(),
   })
   if (!res.ok) throw new Error('Failed to fetch outfits')
@@ -53,7 +53,7 @@ export async function createOutfit(
   name: string,
   items: string[], // array of clothing item IDs
 ): Promise<Outfit> {
-  const res = await fetch(`${API_BASE}/outfits`, {
+  const res = await apiFetch(`${API_BASE}/outfits`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ name, items }),
@@ -63,7 +63,7 @@ export async function createOutfit(
 }
 
 export async function deleteOutfit(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/outfits/${id}`, {
+  const res = await apiFetch(`${API_BASE}/outfits/${id}`, {
     method: 'DELETE',
     headers: authHeaders(),
   })
@@ -71,7 +71,7 @@ export async function deleteOutfit(id: string): Promise<void> {
 }
 
 export async function fetchUserOutfits(userId: string): Promise<Outfit[]> {
-  const res = await fetch(`${API_BASE}/outfits/user/${userId}`, {
+  const res = await apiFetch(`${API_BASE}/outfits/user/${userId}`, {
     headers: authHeaders(),
   })
   if (!res.ok) throw new Error('Failed to fetch user outfits')
