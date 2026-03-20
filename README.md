@@ -31,9 +31,7 @@ Wardrobe Organizer lets you catalog your clothing items, build outfits by combin
 
 ## Development
 
-### Prerequisites
-
-- [Docker](https://docs.docker.com/get-docker/) installed
+**[Database Relationship Diagram](https://github.com/carlgombert/WardrobeOrganizer/blob/main/documentation/database.md)**
 
 ### Quick Start (Docker)
 

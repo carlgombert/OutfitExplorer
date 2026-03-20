@@ -1,7 +1,3 @@
-# Database Documentation
-
-The project uses a PostgreSQL database to manage users, clothing items, and outfits.
-
 ## Relationship Diagram
 
 ```mermaid
