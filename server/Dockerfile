@@ -5,7 +5,8 @@ COPY client/package*.json ./
 RUN npm ci
 COPY client/ ./
 ENV NODE_OPTIONS="--max-old-space-size=4096"
-RUN npm run build
+RUN npx tsc -b
+RUN npx vite build
 
 # Stage 2: Build Backend
 FROM node:20-alpine AS server-build
