@@ -123,38 +123,40 @@ export default function UserDetail() {
                   Loading user outfits...
                 </div>
               ) : outfits && outfits.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {outfits.map((outfit: any) => (
-                    <div key={outfit.id} className="xp-card group hover:border-xp-blue transition-colors cursor-pointer p-0 overflow-hidden flex flex-col">
-                      <div className="xp-titlebar text-[10px] py-1 px-3 group-hover:bg-xp-blue">
-                        {outfit.name}
-                      </div>
-                      <div className="p-3 bg-white/50 space-y-3 flex-1">
-                        <div className="grid grid-cols-2 gap-2">
-                          {[0, 1, 2, 3].map((idx) => {
-                            const item = outfit.items[idx]
-                            return (
-                              <div
-                                key={idx}
-                                className="aspect-square rounded bg-xp-silver/30 flex items-center justify-center border border-[#aca899]/50 overflow-hidden"
-                              >
-                                {item ? (
-                                  <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" title={item.name} />
-                                ) : (
-                                  <div className="w-full h-full bg-gradient-to-br from-white/10 to-transparent" />
-                                )}
-                              </div>
-                            )
-                          })}
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    {outfits.map((outfit) => (
+                      <div
+                        key={outfit.id}
+                        className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all"
+                      >
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {outfit.items.slice(0, 4).map((item, i) => (
+                            <div
+                              key={i}
+                              className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
+                            >
+                              <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" />
+                            </div>
+                          ))}
+                          {/* Fill empty slots up to 4 */}
+                          {Array.from({ length: Math.max(0, 4 - outfit.items.length) }).map((_, i) => (
+                            <div
+                              key={`empty-${i}`}
+                              className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
+                            >
+                              —
+                            </div>
+                          ))}
                         </div>
-                        <div className="text-[9px] text-xp-muted italic flex justify-between items-center px-0.5">
-                          <span>{outfit.items.length} items</span>
-                          <span>{new Date(outfit.created_at).toLocaleDateString()}</span>
-                        </div>
+                        <h3 className="font-bold text-sm">{outfit.name}</h3>
+                        <p className="text-[11px] text-xp-muted">
+                          {outfit.items.length} item{outfit.items.length !== 1 && 's'} · Created {new Date(outfit.created_at).toLocaleDateString()}
+                        </p>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </>
               ) : (
                 <div className="xp-card p-12 text-center text-xp-muted italic text-sm border-dashed">
                   <p>No outfits shared yet.</p>

@@ -1,4 +1,4 @@
-import { authHeaders } from './auth'
+import { authHeaders, apiFetch } from './auth'
 
 // Use relative path '/api' in production (served from same origin), 
 // but use full URL in development (Vite dev server)
@@ -31,7 +31,7 @@ export async function fetchItems(
   if (category !== 'All') q.set('category', category)
   if (search.trim()) q.set('search', search.trim())
 
-  const res = await fetch(`${API_BASE}/items?${q.toString()}`, {
+  const res = await apiFetch(`${API_BASE}/items?${q.toString()}`, {
     headers: authHeaders(),
   })
   if (!res.ok) throw new Error('Failed to fetch items')
@@ -43,7 +43,7 @@ export async function createItem(
   category: string,
   image: string, // base64 data URL
 ): Promise<ClothingItem> {
-  const res = await fetch(`${API_BASE}/items`, {
+  const res = await apiFetch(`${API_BASE}/items`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ name, category, image }),
@@ -54,7 +54,7 @@ export async function createItem(
 }
 
 export async function deleteItem(id: string): Promise<void> {
-  const res = await fetch(`${API_BASE}/items/${id}`, {
+  const res = await apiFetch(`${API_BASE}/items/${id}`, {
     method: 'DELETE',
     headers: authHeaders(),
   })

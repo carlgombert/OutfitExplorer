@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { useTheme } from '../context/ThemeContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchUserProfile, updateUserProfile } from '../api/auth'
 import Cropper from 'react-easy-crop'
@@ -25,6 +26,7 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
 export default function EditProfile() {
   const navigate = useNavigate()
   const { logout } = useAuth()
+  const { isDark, toggleTheme } = useTheme()
   const queryClient = useQueryClient()
 
   // Fetch profile data
@@ -175,6 +177,24 @@ export default function EditProfile() {
           >
             <span
               className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${isPrivate ? 'translate-x-5' : ''
+                }`}
+            />
+          </button>
+        </div>
+
+        {/* Dark Mode toggle */}
+        <div className="flex items-center justify-between gap-3 py-1">
+          <div className="flex flex-col">
+            <span className="text-xs font-semibold">Dark Mode</span>
+            <span className="text-[11px] text-xp-muted text-left">Switch between light and dark themes</span>
+          </div>
+          <button
+            onClick={toggleTheme}
+            className={`relative w-10 h-5 rounded-full transition-colors ${isDark ? 'bg-xp-blue' : 'bg-[#aca899]'
+              }`}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${isDark ? 'translate-x-5' : ''
                 }`}
             />
           </button>
