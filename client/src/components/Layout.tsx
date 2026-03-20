@@ -5,11 +5,14 @@ const links = [
   { to: '/', label: '/home', icon: '🏠' },
   { to: '/closet', label: '/closet', icon: '👕' },
   { to: '/outfits', label: '/outfits', icon: '👔' },
+  /*
+  Add in future updates
   { to: '/feed', label: '/feed', icon: '📰' },
   { to: '/messages', label: '/messages', icon: '💬' },
   { to: '/alerts', label: '/alerts', icon: '🔔' },
   { to: '/friends', label: '/friends', icon: '👥' },
   { to: '/add-friends', label: '/add friends', icon: '➕' },
+   */
   { to: '/profile', label: '/edit profile', icon: '⚙️' },
 ]
 

@@ -3,7 +3,7 @@ import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchItems, createItem, deleteItem } from '../api/items'
-import type { ClothingItem } from '../api/items'
+import { loadModel, classifyImage } from '../util/classifier'
 
 
 const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Shoes', 'Accessories']
@@ -27,6 +27,7 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
 export default function Closet() {
   const queryClient = useQueryClient()
   const [saving, setSaving] = useState('')
+  const [classifying, setClassifying] = useState(false)
   const [activeCategory, setActiveCategory] = useState('All')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -55,6 +56,13 @@ export default function Closet() {
   const [adding, setAdding] = useState(false)
   const [itemName, setItemName] = useState('')
   const [itemCategory, setItemCategory] = useState(ITEM_CATEGORIES[0])
+
+  // Pre-load ML model when the user opens "Add Item"
+  useEffect(() => {
+    if (adding) {
+      loadModel()
+    }
+  }, [adding])
 
   // Image / crop state
   const [rawSrc, setRawSrc] = useState<string | null>(null)
@@ -91,6 +99,17 @@ export default function Closet() {
     const result = await getCroppedImg(rawSrc, croppedArea)
     setCroppedSrc(result)
     setCropping(false)
+
+    // Run ML Classification
+    setClassifying(true)
+    try {
+      const suggestedCategory = await classifyImage(result)
+      if (suggestedCategory && ITEM_CATEGORIES.includes(suggestedCategory)) {
+        setItemCategory(suggestedCategory)
+      }
+    } finally {
+      setClassifying(false)
+    }
   }
 
   async function handleSaveItem() {
@@ -113,6 +132,7 @@ export default function Closet() {
     setCroppedSrc(null)
     setCropping(false)
     setSaving('')
+    setClassifying(false)
   }
 
   /* ── Add Item View ── */
@@ -174,8 +194,15 @@ export default function Closet() {
         </div>
 
         {/* Category */}
-        <div className="xp-card p-3 flex flex-col gap-2">
-          <label className="text-xs font-bold">Category</label>
+        <div className="xp-card p-3 flex flex-col gap-2 relative">
+          <div className="flex justify-between items-center">
+            <label className="text-xs font-bold">Category</label>
+            {classifying && (
+              <span className="text-[10px] text-xp-blue font-bold animate-pulse">
+                ML suggesting…
+              </span>
+            )}
+          </div>
           <div className="flex gap-1.5 flex-wrap">
             {ITEM_CATEGORIES.map((cat) => (
               <button

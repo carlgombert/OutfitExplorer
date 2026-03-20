@@ -13,7 +13,9 @@ services:
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
 
   server:
-    build: .
+    build: 
+      context: ..
+      dockerfile: server/Dockerfile
     restart: unless-stopped
     depends_on:
       - db

@@ -1,4 +1,5 @@
 import "dotenv/config";
+import path from "path";
 import express, { Request, Response } from "express";
 import cors from "cors";
 import pool from "./db";
@@ -9,8 +10,7 @@ import outfitsRouter from "./routes/outfits";
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Allow requests from the Vite dev server (and add your production
-// URL here when you deploy)
+// Allow requests from the Vite dev server
 app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
@@ -21,13 +21,32 @@ app.use(
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 
-app.get("/", (_req: Request, res: Response) => {
-  res.json({ message: "Server is running" });
+// API Routes
+app.use("/api/users", usersRouter);
+app.use("/api/items", itemsRouter);
+app.use("/api/outfits", outfitsRouter);
+
+// Serve static files from the React app (if built)
+const clientPath = path.join(__dirname, "../../client/dist");
+app.use(express.static(clientPath));
+
+// Health check and root ping
+app.get("/api/ping", (_req: Request, res: Response) => {
+  res.json({ message: "API is online" });
 });
 
-app.use("/users", usersRouter);
-app.use("/items", itemsRouter);
-app.use("/outfits", outfitsRouter);
+// React Catch-all
+app.get("*", (req: Request, res: Response) => {
+  if (req.path.startsWith("/api")) {
+    res.status(404).json({ error: "API endpoint not found" });
+    return;
+  }
+  res.sendFile(path.join(clientPath, "index.html"), (err) => {
+    if (err) {
+      res.status(200).send("Wardrobe Organizer API is running. (Frontend not found)");
+    }
+  });
+});
 
 app.listen(Number(PORT), async () => {
   try {

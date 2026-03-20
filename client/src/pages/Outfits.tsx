@@ -1,41 +1,64 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchItems } from '../api/items'
+import { fetchOutfits, createOutfit, deleteOutfit } from '../api/outfits'
 import type { ClothingItem } from '../api/items'
-
-interface Outfit {
-  id: string
-  name: string
-  items: ClothingItem[]
-  createdAt: string
-}
+import type { Outfit } from '../api/outfits'
 
 const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Shoes', 'Accessories']
 
 export default function Outfits() {
-  const [outfits, setOutfits] = useState<Outfit[]>([])
-  // Outfit list pagination
+  const queryClient = useQueryClient()
+  
+  // Outfit list state
   const [page, setPage] = useState(1)
   const perPage = 9
 
+  // View state
   const [creating, setCreating] = useState(false)
   const [viewingOutfit, setViewingOutfit] = useState<Outfit | null>(null)
+  
+  // Create form state
   const [outfitName, setOutfitName] = useState('')
   const [selectedItems, setSelectedItems] = useState<ClothingItem[]>([])
   const [filterCat, setFilterCat] = useState('All')
-
-  // Item picker pagination
   const [pickerPage, setPickerPage] = useState(1)
   const pickerPerPage = 8
 
-  const { data, isLoading: loadingItems } = useQuery({
+  // Queries
+  const { data: outfitsData, isLoading: loadingOutfits } = useQuery({
+    queryKey: ['outfits', page, perPage],
+    queryFn: () => fetchOutfits(page, perPage),
+  })
+
+  const { data: itemsData, isLoading: loadingItems } = useQuery({
     queryKey: ['items', pickerPage, pickerPerPage, filterCat, ''],
     queryFn: () => fetchItems(pickerPage, pickerPerPage, filterCat, ''),
     placeholderData: (prev) => prev,
+    enabled: creating, // Only fetch items when in creation mode
   })
 
-  const closetItems = data?.data || []
-  const pickerTotalPages = data?.totalPages || 1
+  // Mutations
+  const createMutation = useMutation({
+    mutationFn: ({ name, items }: { name: string; items: string[] }) => createOutfit(name, items),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['outfits'] })
+      handleCancel()
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => deleteOutfit(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['outfits'] })
+    },
+  })
+
+  const outfits = outfitsData?.data || []
+  const totalPages = outfitsData?.meta.totalPages || 1
+  
+  const closetItems = itemsData?.data || []
+  const pickerTotalPages = itemsData?.totalPages || 1
 
   function toggleItem(item: ClothingItem) {
     setSelectedItems((prev) => {
@@ -47,18 +70,10 @@ export default function Outfits() {
 
   function handleSave() {
     if (selectedItems.length === 0) return
-    const newOutfit: Outfit = {
-      id: crypto.randomUUID(),
+    createMutation.mutate({
       name: outfitName.trim() || `Outfit ${outfits.length + 1}`,
-      items: selectedItems,
-      createdAt: new Date().toLocaleDateString(),
-    }
-    setOutfits((prev) => [...prev, newOutfit])
-    setCreating(false)
-    setOutfitName('')
-    setSelectedItems([])
-    setFilterCat('All')
-    setPickerPage(1)
+      items: selectedItems.map(i => i.id)
+    })
   }
 
   function handleCancel() {
@@ -177,12 +192,12 @@ export default function Outfits() {
         <div className="flex gap-2">
           <button
             onClick={handleSave}
-            disabled={selectedItems.length === 0}
+            disabled={selectedItems.length === 0 || createMutation.isPending}
             className="btn-xp-green disabled:opacity-50"
           >
-            Save Outfit
+            {createMutation.isPending ? 'Saving…' : 'Save Outfit'}
           </button>
-          <button onClick={handleCancel} className="btn-xp">
+          <button onClick={handleCancel} className="btn-xp" disabled={createMutation.isPending}>
             Cancel
           </button>
         </div>
@@ -206,7 +221,7 @@ export default function Outfits() {
         <div className="xp-card p-6 flex flex-col items-center gap-2 text-center bg-white">
           <h1 className="text-2xl font-bold text-[#222]">{viewingOutfit.name}</h1>
           <div className="text-xs text-xp-muted font-semibold">
-            Created on {viewingOutfit.createdAt} • {viewingOutfit.items.length} item{viewingOutfit.items.length !== 1 ? 's' : ''}
+            Created on {new Date(viewingOutfit.created_at).toLocaleDateString()} • {viewingOutfit.items.length} item{viewingOutfit.items.length !== 1 ? 's' : ''}
           </div>
         </div>
 
@@ -227,9 +242,6 @@ export default function Outfits() {
   }
 
   /* ── Outfit List View ── */
-  const totalPages = Math.max(1, Math.ceil(outfits.length / perPage))
-  const pagedOutfits = outfits.slice((page - 1) * perPage, page * perPage)
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -239,80 +251,89 @@ export default function Outfits() {
         </button>
       </div>
 
-      {outfits.length === 0 ? (
-        <div className="xp-card p-8 text-center text-xp-muted">
+      {loadingOutfits ? (
+        <div className="xp-card p-12 text-center text-xp-muted">
+          <p className="text-sm">Loading outfits…</p>
+        </div>
+      ) : outfits.length === 0 ? (
+        <div className="xp-card p-12 text-center text-xp-muted">
           <p className="text-sm mb-2">No outfits saved</p>
           <p className="text-xs">
             Create your first outfit by clicking <strong>"+ New Outfit"</strong>.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          {pagedOutfits.map((outfit) => (
-            <div
-              key={outfit.id}
-              className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all"
-              onClick={() => setViewingOutfit(outfit)}
-            >
-              <button
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setOutfits(prev => prev.filter(o => o.id !== outfit.id))
-                }}
-                className="absolute top-2 right-2 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer z-10"
-                title="Delete outfit"
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {outfits.map((outfit) => (
+              <div
+                key={outfit.id}
+                className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all"
+                onClick={() => setViewingOutfit(outfit)}
               >
-                ✕
-              </button>
-              <div className="grid grid-cols-2 gap-1.5">
-                {outfit.items.slice(0, 4).map((item, i) => (
-                  <div
-                    key={i}
-                    className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
-                  >
-                    <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" />
-                  </div>
-                ))}
-                {/* Fill empty slots up to 4 */}
-                {Array.from({ length: Math.max(0, 4 - outfit.items.length) }).map((_, i) => (
-                  <div
-                    key={`empty-${i}`}
-                    className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
-                  >
-                    —
-                  </div>
-                ))}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (window.confirm('Are you sure you want to delete this outfit?')) {
+                      deleteMutation.mutate(outfit.id)
+                    }
+                  }}
+                  disabled={deleteMutation.isPending}
+                  className="absolute top-2 right-2 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer z-10 disabled:opacity-50"
+                  title="Delete outfit"
+                >
+                  ✕
+                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {outfit.items.slice(0, 4).map((item, i) => (
+                    <div
+                      key={i}
+                      className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
+                    >
+                      <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" />
+                    </div>
+                  ))}
+                  {/* Fill empty slots up to 4 */}
+                  {Array.from({ length: Math.max(0, 4 - outfit.items.length) }).map((_, i) => (
+                    <div
+                      key={`empty-${i}`}
+                      className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
+                    >
+                      —
+                    </div>
+                  ))}
+                </div>
+                <h3 className="font-bold text-sm">{outfit.name}</h3>
+                <p className="text-[11px] text-xp-muted">
+                  {outfit.items.length} item{outfit.items.length !== 1 && 's'} · Created {new Date(outfit.created_at).toLocaleDateString()}
+                </p>
               </div>
-              <h3 className="font-bold text-sm">{outfit.name}</h3>
-              <p className="text-[11px] text-xp-muted">
-                {outfit.items.length} item{outfit.items.length !== 1 && 's'} · Created {outfit.createdAt}
-              </p>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
 
-      {/* Pagination */}
-      {outfits.length > perPage && (
-        <div className="flex items-center justify-center gap-2 pt-2">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="btn-xp !px-3 !py-0.5 text-xs disabled:opacity-40"
-          >
-            ← Prev
-          </button>
-          <span className="text-xs font-semibold">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-            className="btn-xp !px-3 !py-0.5 text-xs disabled:opacity-40"
-          >
-            Next →
-          </button>
-        </div>
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-center gap-2 pt-2">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+                className="btn-xp !px-3 !py-0.5 text-xs disabled:opacity-40"
+              >
+                ← Prev
+              </button>
+              <span className="text-xs font-semibold">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+                className="btn-xp !px-3 !py-0.5 text-xs disabled:opacity-40"
+              >
+                Next →
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   )

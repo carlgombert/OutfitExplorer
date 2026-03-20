@@ -1,4 +1,6 @@
-const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+// Use relative path '/api' in production (served from same origin), 
+// but use full URL in development (Vite dev server)
+const API_BASE = import.meta.env.PROD ? '/api' : 'http://localhost:3000/api'
 
 export interface AuthResponse {
     token: string
