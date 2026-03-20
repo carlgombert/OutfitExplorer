@@ -1,0 +1,16 @@
+# Stage: Runtime
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+
+# Copy built server package and install production dependencies
+COPY server/package*.json ./server/
+RUN cd server && npm ci --omit=dev
+
+# Copy the pre-built server and client directories
+COPY server/dist ./server/dist
+COPY client/dist ./client/dist
+
+# Expose port and start the application
+EXPOSE 3000
+CMD ["node", "server/dist/index.js"]
