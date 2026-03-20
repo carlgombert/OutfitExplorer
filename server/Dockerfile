@@ -5,7 +5,6 @@ COPY client/package*.json ./
 RUN npm ci
 COPY client/ ./
 ENV NODE_OPTIONS="--max-old-space-size=4096"
-ENV NODE_OPTIONS="--max-old-space-size=4096"
 RUN npm run build
 
 # Stage 2: Build Backend
