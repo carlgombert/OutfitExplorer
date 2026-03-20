@@ -13,7 +13,7 @@ services:
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
 
   server:
-    image: wardrobe-app:latest
+    image: carlgombert/wardrobe-app:latest
     build: 
       context: .
       dockerfile: server/Dockerfile
