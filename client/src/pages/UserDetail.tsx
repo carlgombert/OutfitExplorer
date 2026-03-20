@@ -41,76 +41,130 @@ export default function UserDetail() {
   }
 
   return (
-    <div className="space-y-4 max-w-md mx-auto pb-10">
-      {/* Profile header */}
-      <div className="xp-card p-5 flex flex-col items-center gap-3 text-center">
-        <img
-          src={user.avatar_data || profilePic}
-          alt={user.username}
-          className="w-20 h-20 rounded-full border-2 border-[#aca899] object-cover bg-white"
-        />
-        <h1 className="text-lg font-bold">@{user.username}</h1>
-        <p className="text-sm text-xp-muted italic">{user.bio || "No bio yet."}</p>
-        {user.is_private && (
-          <span className="text-[10px] bg-xp-silver text-xp-muted px-2 py-0.5 rounded-full border border-[#aca899]">🔒 Private Profile</span>
-        )}
-        {!isOwnProfile && (
-          <button
-            className={isFriend ? 'btn-xp text-xs' : 'btn-xp-green text-xs'}
-          >
-            {isFriend ? 'Remove Friend' : 'Add Friend'}
-          </button>
-        )}
-      </div>
+    <div className="max-w-6xl mx-auto pb-10 px-2 md:px-0">
+      <div className="flex flex-col md:flex-row gap-6 items-start mt-2">
 
-      {/* Outfits */}
-      {user.is_private && !isFriend ? (
-        <div className="xp-card p-8 text-center text-xp-muted border-dashed">
-          <p className="text-sm font-bold">🔒 This profile is private</p>
-          <p className="text-xs mt-1">Friendship logic coming soon!</p>
-        </div>
-      ) : (
-        <>
-          <h2 className="text-sm font-bold flex items-center gap-2 px-1">
-            Outfits
-            <span className="text-[10px] font-normal text-xp-muted">({outfits?.length || 0})</span>
-          </h2>
-
-          {outfitsLoading ? (
-            <div className="text-center p-4 text-xs text-xp-muted italic">Loading outfits...</div>
-          ) : outfits && outfits.length > 0 ? (
-            <div className="space-y-4">
-              {outfits.map((outfit: any) => (
-                <div key={outfit.id} className="xp-card p-4 flex flex-col gap-3">
-                  <p className="text-xs font-bold text-xp-blue mb-1">{outfit.name}</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {/* Display up to 4 items */}
-                    {[0, 1, 2, 3].map((idx) => {
-                      const item = outfit.items[idx]
-                      return (
-                        <div
-                          key={idx}
-                          className="aspect-square rounded bg-[#f0f0f0] flex items-center justify-center border border-[#aca899] overflow-hidden"
-                        >
-                          {item ? (
-                            <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" title={item.name} />
-                          ) : (
-                            <span className="text-xp-silver/50 text-xs">Empty</span>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
+        {/* Sidebar: Profile Info */}
+        <aside className="w-full md:w-72 shrink-0 space-y-4">
+          <div className="xp-card p-5 flex flex-col items-center gap-4 text-center">
+            <div className="relative">
+              <img
+                src={user.avatar_data || profilePic}
+                alt={user.username}
+                className="w-28 h-28 md:w-32 md:h-32 rounded-full border-2 border-[#aca899] object-cover bg-white shadow-sm"
+              />
+              {user.is_private && (
+                <div className="absolute bottom-1 right-1 bg-xp-silver border border-[#aca899] p-1.5 rounded-full shadow-sm" title="Private Profile">
+                  🔒
                 </div>
-              ))}
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <h1 className="text-xl font-bold">@{user.username}</h1>
+              <p className="text-sm text-xp-muted italic px-2">
+                {user.bio || "This user hasn't added a bio yet."}
+              </p>
+            </div>
+
+            <div className="w-full pt-4 border-t border-xp-silver/50 flex flex-col gap-2">
+              {!isOwnProfile && (
+                <button
+                  className={isFriend ? 'btn-xp w-full py-2' : 'btn-xp-green w-full py-2'}
+                >
+                  {isFriend ? 'Remove Friend' : 'Add Friend'}
+                </button>
+              )}
+              {isOwnProfile && (
+                <Link to="/edit_profile" className="btn-xp w-full py-2 text-center text-xs">
+                  Edit Profile
+                </Link>
+              )}
+            </div>
+          </div>
+
+          {/* Additional Sidebar Info */}
+          <div className="xp-card p-4 hidden md:block">
+            <h3 className="text-xs font-bold uppercase text-xp-muted mb-3">User Stats</h3>
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs">
+                <span>Member since:</span>
+                <span className="font-bold">{new Date(user.created_at).toLocaleDateString()}</span>
+              </div>
+              <div className="flex justify-between text-xs">
+                <span>Total Outfits:</span>
+                <span className="font-bold">{outfits?.length || 0}</span>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Content: Outfits Grid */}
+        <main className="flex-1 min-w-0 w-full">
+          {user.is_private && !isFriend && !isOwnProfile ? (
+            <div className="xp-card p-12 flex flex-col items-center justify-center text-center text-xp-muted border-dashed border-2">
+              <div className="text-4xl mb-3">🔒</div>
+              <p className="text-sm font-bold">This profile is private</p>
+              <p className="text-xs mt-1">Add them as a friend to see their outfit collection!</p>
             </div>
           ) : (
-            <div className="xp-card p-8 text-center text-xp-muted italic text-xs">
-              No outfits shared yet.
+            <div className="space-y-4">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-sm font-bold flex items-center gap-2">
+                  Outfits
+                  <span className="text-[10px] font-normal text-xp-muted bg-xp-silver px-2 py-0.5 rounded-full border border-[#aca899]">
+                    {outfits?.length || 0}
+                  </span>
+                </h2>
+              </div>
+
+              {outfitsLoading ? (
+                <div className="xp-card p-10 text-center text-xs text-xp-muted italic">
+                  Loading user outfits...
+                </div>
+              ) : outfits && outfits.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {outfits.map((outfit: any) => (
+                    <div key={outfit.id} className="xp-card group hover:border-xp-blue transition-colors cursor-pointer p-0 overflow-hidden flex flex-col">
+                      <div className="xp-titlebar text-[10px] py-1 px-3 group-hover:bg-xp-blue">
+                        {outfit.name}
+                      </div>
+                      <div className="p-3 bg-white/50 space-y-3 flex-1">
+                        <div className="grid grid-cols-2 gap-2">
+                          {[0, 1, 2, 3].map((idx) => {
+                            const item = outfit.items[idx]
+                            return (
+                              <div
+                                key={idx}
+                                className="aspect-square rounded bg-xp-silver/30 flex items-center justify-center border border-[#aca899]/50 overflow-hidden"
+                              >
+                                {item ? (
+                                  <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" title={item.name} />
+                                ) : (
+                                  <div className="w-full h-full bg-gradient-to-br from-white/10 to-transparent" />
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                        <div className="text-[9px] text-xp-muted italic flex justify-between items-center px-0.5">
+                          <span>{outfit.items.length} items</span>
+                          <span>{new Date(outfit.created_at).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="xp-card p-12 text-center text-xp-muted italic text-sm border-dashed">
+                  <p>No outfits shared yet.</p>
+                  <p className="text-xs mt-1">Check back later or follow this user!</p>
+                </div>
+              )}
             </div>
           )}
-        </>
-      )}
+        </main>
+      </div>
     </div>
   )
 }

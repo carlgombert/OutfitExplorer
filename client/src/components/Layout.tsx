@@ -13,14 +13,14 @@ export default function Layout() {
     { to: '/outfits', label: '/outfits', icon: '👔' },
     /*
     Add in future updates
-    { to: '/feed', label: '/feed', icon: '📰' },
     { to: '/messages', label: '/messages', icon: '💬' },
     { to: '/alerts', label: '/alerts', icon: '🔔' },
     { to: '/friends', label: '/friends', icon: '👥' },
     { to: '/add-friends', label: '/add friends', icon: '➕' },
      */
+    { to: '/feed', label: '/feed', icon: '📰' },
     { to: '/user/' + (username || ''), label: '/profile', icon: '👤' },
-    { to: '/edit_profile', label: '/edit profile', icon: '⚙️' },
+    { to: '/edit_profile', label: '/settings', icon: '⚙️' },
   ]
 
   useEffect(() => {
