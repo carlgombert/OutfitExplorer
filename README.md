@@ -1,5 +1,4 @@
-# Wardrobe Organizer
-
+# [outfitexplorer.com](http://outfitexplorer.com/)
 A full-stack web app to save, organize, and share outfits from your wardrobe.
 Started Mar 4, 2025.
 
