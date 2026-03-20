@@ -1,3 +1,5 @@
 .DS_Store
 OutfitAppBackend/db.sqlite3
 OutfitAppBackend/.venv
+server/src/index.ts
+wardrobe.pem

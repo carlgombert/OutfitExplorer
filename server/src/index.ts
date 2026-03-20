@@ -36,7 +36,7 @@ app.get("/api/ping", (_req: Request, res: Response) => {
 });
 
 // React Catch-all
-app.get("*", (req: Request, res: Response) => {
+app.get("(.*)", (req: Request, res: Response) => {
   if (req.path.startsWith("/api")) {
     res.status(404).json({ error: "API endpoint not found" });
     return;
