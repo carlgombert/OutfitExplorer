@@ -27,7 +27,7 @@ Wardrobe Organizer lets you catalog your clothing items, build outfits by combin
 | Server   | Node.js, Express.js, TypeScript |
 | Testing  | Vitest, Supertest              |
 | Database | PostgreSQL                      |
-| Infra    | Docker, Docker Compose          |
+| Infra    | AWS EC2, Docker, Docker Compose          |
 
 ## Development
 

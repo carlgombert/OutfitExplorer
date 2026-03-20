@@ -4,6 +4,7 @@ import cors from "cors";
 import pool from "./db";
 import usersRouter from "./routes/users";
 import itemsRouter from "./routes/items";
+import outfitsRouter from "./routes/outfits";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -26,6 +27,7 @@ app.get("/", (_req: Request, res: Response) => {
 
 app.use("/users", usersRouter);
 app.use("/items", itemsRouter);
+app.use("/outfits", outfitsRouter);
 
 app.listen(Number(PORT), async () => {
   try {
