@@ -1,5 +1,4 @@
 node_modules
-dist
 coverage
 .git
 .github
@@ -8,6 +7,4 @@ coverage
 *.enc
 *.pem
 client/node_modules
-client/dist
 server/node_modules
-server/dist

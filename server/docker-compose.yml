@@ -13,8 +13,9 @@ services:
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
 
   server:
+    image: wardrobe-app:latest
     build: 
-      context: ..
+      context: .
       dockerfile: server/Dockerfile
     restart: unless-stopped
     depends_on:

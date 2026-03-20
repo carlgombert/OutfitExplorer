@@ -1,14 +1,4 @@
-# Stage 1: Build Frontend
-FROM node:20-alpine AS client-build
-WORKDIR /app/client
-COPY client/package*.json ./
-RUN npm ci
-COPY client/ ./
-ENV NODE_OPTIONS="--max-old-space-size=4096"
-RUN npx tsc -b
-RUN npx vite build
-
-# Stage 2: Build Backend
+# Stage 1: Build Backend
 FROM node:20-alpine AS server-build
 WORKDIR /app/server
 COPY server/package*.json ./
@@ -26,8 +16,8 @@ COPY --from=server-build /app/server/package*.json ./server/
 RUN cd server && npm ci --omit=dev
 COPY --from=server-build /app/server/dist ./server/dist
 
-# Copy built client
-COPY --from=client-build /app/client/dist ./client/dist
+# Copy built client (PREBUILT on local host)
+COPY client/dist ./client/dist
 
 # Expose port and start
 EXPOSE 3000
