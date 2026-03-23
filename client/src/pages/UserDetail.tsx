@@ -128,7 +128,7 @@ export default function UserDetail() {
                     {outfits.map((outfit) => (
                       <div
                         key={outfit.id}
-                        className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all"
+                        className="xp-card p-4 flex flex-col gap-2 relative group hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all"
                       >
                         <div className="grid grid-cols-2 gap-1.5">
                           {outfit.items.slice(0, 4).map((item, i) => (
