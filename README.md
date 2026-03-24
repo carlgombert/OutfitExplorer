@@ -8,21 +8,23 @@ Started Mar 4, 2025.
 
 ## About the Project
 
-Wardrobe Organizer lets you catalog your clothing items, build outfits by combining pieces into slots, and keep everything organized in one place. Upload photos of your clothes, tag them by category, and mix and match them into saved outfits.
+Outfit Explorer lets you catalog your clothing items, build outfits by combining pieces into slots, and keep everything organized in one place. Upload photos of your clothes, tag them by category, and mix and match them into saved outfits.
+
+Outfit Explorer also lets you connect with friends. Search for other users, send and accept friend requests, send messages, and build your own social network within the app. Easily view your friends' profiles and share outfit ideas.
 
 ## Features
 
 - **User authentication** — secure, stateless registration and login utilizing bcrypt password hashing and JWT tokens.
 
-- **API Response Caching** — integrated TanStack React Query to establish a global frontend cache layer, eliminating repeated API calls and delivering app navigation with minimal loading time.
+- **Friend Management** — search for users, send and accept friend requests, and manage your friends list directly within the app.
+
+- **API Response Caching** — integrated TanStack React Query to establish a global frontend cache layer, eliminating redundant API calls and delivering app navigation with minimal loading time.
 
 - **Intelligent Image Classification** — integrated TensorFlow with the MobileNet model to automatically suggest item categories (Tops, Bottoms, Shoes, Accessories) based on user-uploaded images.
 
 - **Scalable Clothing Management** — dynamic image uploading with interactive canvas cropping and compression, allowing users to efficiently organize and categorize clothing data.
 
 - **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries.
-
-- **Dockerized deployment** — one-command local environment setup utilizing Docker Compose for the Node.js server and PostgreSQL container.
 
 - **Automated Testing** — comprehensive unit and integration test suite using Vitest and Supertest
 

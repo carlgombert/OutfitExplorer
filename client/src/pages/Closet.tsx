@@ -4,6 +4,8 @@ import type { Area } from 'react-easy-crop'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchItems, createItem, deleteItem } from '../api/items'
 import { loadModel, classifyImage } from '../util/classifier'
+import searchIcon from '../assets/search.svg'
+import pictureIcon from '../assets/picture.svg'
 
 
 const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Shoes', 'Accessories']
@@ -238,7 +240,7 @@ export default function Closet() {
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
             <div className="xp-window w-[90vw] max-w-md flex flex-col">
               <div className="xp-titlebar">
-                <span className="text-sm">🖼️</span>
+                <img src={pictureIcon} alt="" className="w-4 h-4 brightness-0 invert"/>
                 <span>Crop Image</span>
               </div>
               <div className="xp-body flex flex-col gap-3">
@@ -293,7 +295,9 @@ export default function Closet() {
 
       {/* Search bar */}
       <div className="relative">
-        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xp-muted text-sm">🔍</span>
+        <span className="absolute left-2.5 top-1/2 -translate-y-1/2">
+        <img src={searchIcon} alt="" className="w-3 h-3"/>
+        </span>
         <input
           type="text"
           value={search}

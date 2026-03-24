@@ -3,3 +3,5 @@ OutfitAppBackend/db.sqlite3
 OutfitAppBackend/.venv
 wardrobe.pem
 notes.md
+.env
+server/node_modules

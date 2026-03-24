@@ -1,6 +1,8 @@
 import "dotenv/config";
 import path from "path";
 import express, { Request, Response } from "express";
+import http from "http";
+import { Server as SocketIOServer } from "socket.io";
 import cors from "cors";
 import pool from "./db";
 import usersRouter from "./routes/users";
@@ -8,8 +10,23 @@ import itemsRouter from "./routes/items";
 import outfitsRouter from "./routes/outfits";
 import friendshipRouter from "./routes/friendship";
 
+
 const app = express();
 const PORT = process.env.PORT || 3000;
+const server = http.createServer(app);
+const io = new SocketIOServer(server, {
+  cors: {
+    origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
+    credentials: true,
+  },
+});
+
+io.on("connection", (socket) => {
+  console.log("A user connected:", socket.id);
+  socket.on("disconnect", () => {
+    console.log("User disconnected:", socket.id);
+  });
+});
 
 // Allow requests from the Vite dev server
 app.use(
@@ -50,7 +67,8 @@ app.use((req: Request, res: Response) => {
   });
 });
 
-app.listen(Number(PORT), async () => {
+
+server.listen(Number(PORT), async () => {
   try {
     await pool.query("SELECT 1");
     console.log("Connected to PostgreSQL");

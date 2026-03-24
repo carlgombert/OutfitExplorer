@@ -6,6 +6,7 @@ import closetIcon from '../assets/closet.svg'
 import friendsIcon from '../assets/friends.svg'
 import profileIcon from '../assets/profile.svg'
 import settingsIcon from '../assets/settings.svg'
+import logo from '../assets/logo.png'
 
 export default function Layout() {
   const { username } = useAuth();
@@ -32,7 +33,7 @@ export default function Layout() {
       <div className="xp-window flex-1 flex flex-col">
         <div className="xp-titlebar justify-between">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm">📁</span>
+            <img src={logo} alt="" className="w-5 h-5" />
             <span>OutfitExplorer</span>
           </div>
           {/* Theme toggle moved to settings */}
