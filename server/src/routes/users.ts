@@ -22,8 +22,10 @@ router.post("/create", async (req: Request, res: Response) => {
     return;
   }
 
+  const username_final = username.replaceAll(" ", "_").toLowerCase();
+
   const existing_username = await pool.query("SELECT id FROM users WHERE username = $1", [
-    username,
+    username_final,
   ]);
   if (existing_username.rows.length > 0) {
     res.status(409).json({ error: "A user with this username already exists" });
@@ -34,7 +36,7 @@ router.post("/create", async (req: Request, res: Response) => {
 
   const result = await pool.query(
     "INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, email, created_at",
-    [username, email, hashedPassword],
+    [username_final, email, hashedPassword],
   );
 
   const user = result.rows[0];
@@ -90,8 +92,9 @@ router.post("/edit", async (req: Request, res: Response) => {
   let paramIdx = 1;
 
   if (username !== undefined) {
+    const username_final = username.replaceAll(" ", "_").toLowerCase();
     const existing = await pool.query("SELECT id FROM users WHERE username = $1 AND id != $2", [
-      username,
+      username_final,
       user_id,
     ]);
     if (existing.rows.length > 0) {
@@ -99,7 +102,7 @@ router.post("/edit", async (req: Request, res: Response) => {
       return;
     }
     updates.push(`username = $${paramIdx++}`);
-    values.push(username);
+    values.push(username_final);
   }
 
   if (bio !== undefined) {
@@ -195,7 +198,7 @@ router.get("/", async (req: Request, res: Response) => {
   const size = 15;
   const search = req.query.search as string;
 
-  let baseQuery = "FROM users ";
+  let baseQuery = "FROM users WHERE id != $1";
   const params: any[] = [user_id];
 
   if (search && search.trim() !== "") {
@@ -206,10 +209,10 @@ router.get("/", async (req: Request, res: Response) => {
   const countResult = await pool.query(`SELECT COUNT(*) ${baseQuery}`, params);
   const count = parseInt(countResult.rows[0].count);
 
-  const items = await pool.query(`SELECT * ${baseQuery} DESC LIMIT $${params.length + 1}`, [
-    ...params,
-    size,
-  ]);
+  const items = await pool.query(
+    `SELECT id, username, avatar_data, bio, is_private ${baseQuery} ORDER BY username ASC LIMIT $${params.length + 1}`,
+    [...params, size],
+  );
 
   res.json({
     data: items.rows,

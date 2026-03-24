@@ -7,6 +7,7 @@ import { fetchUserProfile, updateUserProfile } from '../api/auth'
 import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
 import profilePic from '../assets/profile_picture.webp'
+import githubIcon from '../assets/github.svg'
 
 function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
   return new Promise((resolve) => {
@@ -25,7 +26,7 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
 
 export default function EditProfile() {
   const navigate = useNavigate()
-  const { logout } = useAuth()
+  const { logout, setUsername: setAuthUsername } = useAuth()
   const { isDark, toggleTheme } = useTheme()
   const queryClient = useQueryClient()
 
@@ -43,6 +44,11 @@ export default function EditProfile() {
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
       setError(null)
+      // Update AuthContext and localStorage if username changed
+      if (data && data.username) {
+        setAuthUsername(data.username)
+        localStorage.setItem('username', data.username)
+      }
     },
     onError: (err: Error) => {
       setError(err.message)
@@ -226,6 +232,16 @@ export default function EditProfile() {
             Log Out
           </button>
         </div>
+
+        <a
+          href="https://github.com/carlgombert/WardrobeOrganizer"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[10px] text-xp-muted hover:text-xp-blue hover:underline flex items-center justify-center gap-1"
+        >
+          <img src={githubIcon} className="w-4 h-4" />
+          View Source on GitHub
+        </a>
       </div>
 
       {/* ── Crop Modal ── */}

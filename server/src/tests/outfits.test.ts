@@ -30,7 +30,7 @@ describe("Outfits Routes", () => {
       vi.mocked(pool.query).mockResolvedValueOnce({ rowCount: 2 } as any);
 
       const response = await request(app)
-        .post("/outfits")
+        .post("/api/outfits")
         .set("Authorization", "Bearer mock-token")
         .send(outfitData);
 
@@ -43,7 +43,7 @@ describe("Outfits Routes", () => {
       vi.mocked(getUserId).mockReturnValue("user-123");
 
       const response = await request(app)
-        .post("/outfits")
+        .post("/api/outfits")
         .send({ items: [] });
 
       expect(response.status).toBe(400);
@@ -67,7 +67,7 @@ describe("Outfits Routes", () => {
         } as any);
 
       const response = await request(app)
-        .get("/outfits")
+        .get("/api/outfits")
         .set("Authorization", "Bearer mock-token");
 
       expect(response.status).toBe(200);
@@ -85,7 +85,7 @@ describe("Outfits Routes", () => {
       } as any);
 
       const response = await request(app)
-        .get("/outfits/outfit-1")
+        .get("/api/outfits/outfit-1")
         .set("Authorization", "Bearer mock-token");
 
       expect(response.status).toBe(200);
@@ -97,7 +97,7 @@ describe("Outfits Routes", () => {
       vi.mocked(pool.query).mockResolvedValueOnce({ rowCount: 0, rows: [] } as any);
 
       const response = await request(app)
-        .get("/outfits/non-existent")
+        .get("/api/outfits/non-existent")
         .set("Authorization", "Bearer mock-token");
 
       expect(response.status).toBe(404);
@@ -110,7 +110,7 @@ describe("Outfits Routes", () => {
       vi.mocked(pool.query).mockResolvedValue({ rowCount: 1 } as any);
 
       const response = await request(app)
-        .delete("/outfits/outfit-1")
+        .delete("/api/outfits/outfit-1")
         .set("Authorization", "Bearer mock-token");
 
       expect(response.status).toBe(204);

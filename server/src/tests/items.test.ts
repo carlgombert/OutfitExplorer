@@ -25,7 +25,7 @@ describe("Items Routes", () => {
       } as any);
 
       const response = await request(app)
-        .post("/items")
+        .post("/api/items")
         .set("Authorization", "Bearer mock-token")
         .send(itemData);
 
@@ -37,7 +37,7 @@ describe("Items Routes", () => {
       vi.mocked(getUserId).mockReturnValue(null);
 
       const response = await request(app)
-        .post("/items")
+        .post("/api/items")
         .send({ name: "Shirt" });
 
       expect(response.status).toBe(401);
@@ -47,7 +47,7 @@ describe("Items Routes", () => {
       vi.mocked(getUserId).mockReturnValue("user-123");
 
       const response = await request(app)
-        .post("/items")
+        .post("/api/items")
         .send({ name: "Shirt" });
 
       expect(response.status).toBe(400);
@@ -62,7 +62,7 @@ describe("Items Routes", () => {
         .mockResolvedValueOnce({ rows: [{ id: "1", name: "Shirt" }, { id: "2", name: "Pants" }] } as any); // items query
 
       const response = await request(app)
-        .get("/items")
+        .get("/api/items")
         .set("Authorization", "Bearer mock-token");
 
       expect(response.status).toBe(200);
@@ -77,7 +77,7 @@ describe("Items Routes", () => {
         .mockResolvedValueOnce({ rows: [{ id: "1", name: "Blue Top" }] } as any);
 
       const response = await request(app)
-        .get("/items?category=Tops&search=Blue")
+        .get("/api/items?category=Tops&search=Blue")
         .set("Authorization", "Bearer mock-token");
 
       expect(response.status).toBe(200);
@@ -94,7 +94,7 @@ describe("Items Routes", () => {
       vi.mocked(pool.query).mockResolvedValueOnce({ rowCount: 1 } as any);
 
       const response = await request(app)
-        .delete("/items/item-1")
+        .delete("/api/items/item-1")
         .set("Authorization", "Bearer mock-token");
 
       expect(response.status).toBe(204);

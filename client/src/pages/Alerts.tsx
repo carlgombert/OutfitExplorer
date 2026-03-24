@@ -1,74 +1,83 @@
-import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import profilePic from '../assets/profile_picture.jpg'
-
-interface FriendRequest {
-  id: string
-  username: string
-}
-
-const MOCK_REQUESTS: FriendRequest[] = [
-  { id: '1', username: 'casey_looks' },
-  { id: '2', username: 'morgan_threads' },
-  { id: '3', username: 'riley_outfits' },
-]
+import { fetchFriendRequests, acceptFriendRequest, removeFriend } from '../api/friendship'
+import profilePic from '../assets/profile_picture.webp'
 
 export default function Alerts() {
-  const [accepted, setAccepted] = useState<Set<string>>(new Set())
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set())
+  const queryClient = useQueryClient()
 
-  const pending = MOCK_REQUESTS.filter(
-    (r) => !accepted.has(r.id) && !dismissed.has(r.id)
-  )
+  const { data: requests, isLoading, error } = useQuery({
+    queryKey: ['friend-alerts'],
+    queryFn: fetchFriendRequests
+  })
+
+  const acceptMutation = useMutation({
+    mutationFn: acceptFriendRequest,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friend-alerts'] })
+      queryClient.invalidateQueries({ queryKey: ['friends'] })
+    }
+  })
+
+  const dismissMutation = useMutation({
+    mutationFn: removeFriend,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['friend-alerts'] })
+    }
+  })
+
+  if (isLoading) {
+    return <div className="p-10 text-center text-xp-muted italic text-sm">Loading alerts...</div>
+  }
+
+  if (error) {
+    return <div className="p-10 text-center text-red-500 text-sm">Error loading alerts.</div>
+  }
 
   return (
     <div className="space-y-4 max-w-md mx-auto">
-      <h1 className="text-lg font-bold">Alerts</h1>
+      <h1 className="text-lg font-bold text-xp-blue">Alerts</h1>
 
-      {pending.length === 0 ? (
-        <div className="xp-card p-6 text-center text-xp-muted text-sm">
+      {requests?.length === 0 ? (
+        <div className="xp-card p-8 text-center text-xp-muted text-sm border-dashed">
           No new alerts
         </div>
       ) : (
         <div className="space-y-2">
-          {pending.map((req) => (
+          {requests?.map((req) => (
             <div
               key={req.id}
-              className="xp-card px-4 py-3 flex items-center justify-between"
+              className="xp-card px-4 py-3 flex items-center justify-between animate-fade-in"
             >
               <Link to={`/user/${req.username}`} className="flex items-center gap-3 hover:opacity-80">
                 <img
-                  src={profilePic}
+                  src={req.avatar_data || profilePic}
                   alt={req.username}
-                  className="w-8 h-8 rounded-full border border-[#aca899] object-cover"
+                  className="w-10 h-10 rounded-full border border-xp-silver object-cover shadow-sm"
                 />
                 <div>
-                  <span className="text-sm font-semibold">{req.username}</span>
-                  <p className="text-[11px] text-xp-muted">added you as a friend</p>
+                  <span className="text-sm font-semibold text-xp-blue">@{req.username}</span>
+                  <p className="text-[11px] text-xp-muted">Sent you a friend request</p>
                 </div>
               </Link>
-              <div className="flex gap-1.5">
+              <div className="flex gap-2">
                 <button
-                  className="btn-xp-green text-xs"
-                  onClick={() => setAccepted((s) => new Set(s).add(req.id))}
+                  className="btn-xp-green text-xs px-3 py-1"
+                  disabled={acceptMutation.isPending || dismissMutation.isPending}
+                  onClick={() => acceptMutation.mutate(req.username)}
                 >
-                  Accept
+                  {acceptMutation.isPending ? '...' : 'Accept'}
                 </button>
                 <button
-                  className="btn-xp text-xs"
-                  onClick={() => setDismissed((s) => new Set(s).add(req.id))}
+                  className="btn-xp text-xs px-3 py-1"
+                  disabled={acceptMutation.isPending || dismissMutation.isPending}
+                  onClick={() => dismissMutation.mutate(req.username)}
                 >
-                  Dismiss
+                  {dismissMutation.isPending ? '...' : 'Dismiss'}
                 </button>
               </div>
             </div>
           ))}
-        </div>
-      )}
-
-      {accepted.size > 0 && (
-        <div className="text-xs text-xp-muted text-center">
-          {accepted.size} request{accepted.size > 1 ? 's' : ''} accepted ✓
         </div>
       )}
     </div>

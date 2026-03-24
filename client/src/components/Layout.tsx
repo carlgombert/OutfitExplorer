@@ -1,25 +1,30 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext';
+import shirtIcon from '../assets/shirt.svg'
+import closetIcon from '../assets/closet.svg'
+import friendsIcon from '../assets/friends.svg'
+import profileIcon from '../assets/profile.svg'
+import settingsIcon from '../assets/settings.svg'
 
 export default function Layout() {
   const { username } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  
+
   const links = [
-    { to: '/', label: '/home', icon: '🏠' },
-    { to: '/closet', label: '/closet', icon: '👕' },
-    { to: '/outfits', label: '/outfits', icon: '👔' },
+    { to: '/closet', label: '/closet', icon: shirtIcon },
+    { to: '/outfits', label: '/outfits', icon: closetIcon },
     /*
     Add in future updates
+    { to: '/', label: '/home', icon: '🏠' },
     { to: '/feed', label: '/feed', icon: '📰' },
     { to: '/messages', label: '/messages', icon: '💬' },
-    { to: '/alerts', label: '/alerts', icon: '🔔' },
-    { to: '/friends', label: '/friends', icon: '👥' },
     { to: '/add-friends', label: '/add friends', icon: '➕' },
-     */
-    { to: '/user/' + (username || ''), label: '/profile', icon: '👤' },
-    { to: '/edit_profile', label: '/settings', icon: '⚙️' },
+    { to: '/alerts', label: '/alerts', icon: '🔔' },
+    */
+    { to: '/friends', label: '/friends', icon: friendsIcon },
+    { to: '/user/' + (username || ''), label: '/profile', icon: profileIcon },
+    { to: '/edit_profile', label: '/settings', icon: settingsIcon },
   ]
 
   return (
@@ -67,8 +72,8 @@ export default function Layout() {
               `flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${isActive ? 'bg-white/20' : ''}`
             }
           >
-            <span className="text-base">{icon}</span>
-            <span>{label}</span>
+            <img src={icon} alt="" className="w-5 h-5 brightness-0 invert" />
+            <span>{label.replaceAll("/", "")}</span>
           </NavLink>
         ))}
         {/* More button */}
@@ -97,8 +102,8 @@ export default function Layout() {
                   `flex flex-col items-center gap-1 py-2 rounded text-xs ${isActive ? 'xp-tab-active font-bold' : 'hover:bg-xp-silver'}`
                 }
               >
-                <span className="text-lg">{icon}</span>
-                <span>{label}</span>
+                <img src={icon} alt="" className="w-5 h-5" />
+                <span>{label.replaceAll("/", "")}</span>
               </NavLink>
             ))}
           </div>

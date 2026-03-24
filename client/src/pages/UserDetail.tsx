@@ -1,13 +1,20 @@
 import { useParams, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { fetchUserByUsername } from '../api/auth'
 import { fetchUserOutfits } from '../api/outfits'
+import { 
+  fetchRelationshipStatus, 
+  sendFriendRequest, 
+  acceptFriendRequest, 
+  removeFriend 
+} from '../api/friendship'
 import { useAuth } from '../context/AuthContext'
 import profilePic from '../assets/profile_picture.webp'
 
 export default function UserDetail() {
   const { username } = useParams<{ username: string }>()
   const { username: currentUsername } = useAuth()
+  const queryClient = useQueryClient()
 
   // Fetch target user profile
   const { data: user, isLoading: userLoading, error: userError } = useQuery({
@@ -16,18 +23,46 @@ export default function UserDetail() {
     enabled: !!username
   })
 
-  // Fetch target user's outfits (only once we have user ID)
+  // Fetch relationship status
+  const { data: relStatus, isLoading: relLoading } = useQuery({
+    queryKey: ['relationship', username],
+    queryFn: () => fetchRelationshipStatus(username!),
+    enabled: !!username && username !== currentUsername
+  })
+
+  // Fetch target user's outfits
+  const isFriend = relStatus?.status === 'accepted'
+  const isOwnProfile = username === currentUsername
+  const canSeeOutfits = isOwnProfile || isFriend || (user && !user.is_private)
+
   const { data: outfits, isLoading: outfitsLoading } = useQuery({
     queryKey: ['user-outfits', user?.id],
     queryFn: () => fetchUserOutfits(user!.id),
-    enabled: !!user?.id
+    enabled: !!user?.id && !!canSeeOutfits
   })
 
-  // Placeholder for friend status (could be integrated with a real friendship API later)
-  const isFriend = false
-  const isOwnProfile = username === currentUsername
+  const friendMutation = useMutation({
+    mutationFn: async () => {
+      if (!username) return
+      const status = relStatus?.status || 'none'
+      if (status === 'none') return sendFriendRequest(username)
+      if (status === 'pending_received') return acceptFriendRequest(username)
+      if (status === 'accepted' || status === 'pending_sent') {
+        if (confirm(`Stop being friends with ${username}?`)) {
+          return removeFriend(username)
+        }
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['relationship', username] })
+      queryClient.invalidateQueries({ queryKey: ['friends'] })
+      queryClient.invalidateQueries({ queryKey: ['user-outfits', user?.id] })
+    }
+  })
 
-  if (userLoading) return <div className="p-10 text-center text-xp-muted">Searching for user...</div>
+  if (userLoading || (relLoading && username !== currentUsername)) {
+    return <div className="p-10 text-center text-xp-muted italic text-sm">Searching for user...</div>
+  }
 
   if (userError || !user) {
     return (
@@ -38,6 +73,23 @@ export default function UserDetail() {
         </div>
       </div>
     )
+  }
+
+  const getFriendButtonLabel = () => {
+    if (friendMutation.isPending) return 'Processing...'
+    const status = relStatus?.status || 'none'
+    switch (status) {
+      case 'accepted': return 'Remove Friend'
+      case 'pending_sent': return 'Request Sent'
+      case 'pending_received': return 'Accept Request'
+      default: return 'Add Friend'
+    }
+  }
+
+  const getFriendButtonClass = () => {
+    const status = relStatus?.status || 'none'
+    if (status === 'accepted' || status === 'pending_sent') return 'btn-xp w-full py-2'
+    return 'btn-xp-green w-full py-2'
   }
 
   return (
@@ -70,10 +122,20 @@ export default function UserDetail() {
             <div className="w-full pt-4 border-t border-xp-silver/50 flex flex-col gap-2">
               {!isOwnProfile && (
                 <button
-                  className={isFriend ? 'btn-xp w-full py-2' : 'btn-xp-green w-full py-2'}
+                  onClick={() => friendMutation.mutate()}
+                  disabled={friendMutation.isPending}
+                  className={getFriendButtonClass()}
                 >
-                  {isFriend ? 'Remove Friend' : 'Add Friend'}
+                  {getFriendButtonLabel()}
                 </button>
+              )}
+              {!isOwnProfile && (
+                <Link
+                  to={`/user/${username}/friends`}
+                  className="btn-xp w-full py-2 text-center"
+                >
+                  View Friends
+                </Link>
               )}
               {isOwnProfile && (
                 <Link to="/edit_profile" className="btn-xp w-full py-2 text-center text-xs">

@@ -100,6 +100,71 @@ router.get("/", async (req: Request, res: Response) => {
   });
 });
 
+router.get("/friends", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const page = parseInt(String(req.query.page)) || 1;
+  const size = parseInt(String(req.query.size)) || 10;
+  const offset = (page - 1) * size;
+
+  const friendsQuery = `
+    SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+    UNION
+    SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+  `;
+
+  const baseQuery = `
+    FROM outfits o
+    JOIN users u ON u.id = o.user_id
+    LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
+    LEFT JOIN clothing_items ci ON ci.id = oi.clothing_item_id
+    WHERE o.user_id IN (${friendsQuery})
+  `;
+
+  const countResult = await pool.query(`SELECT COUNT(DISTINCT o.id) ${baseQuery}`, [user_id]);
+  const count = parseInt(countResult.rows[0].count);
+
+  const result = await pool.query(
+    `SELECT
+       o.id,
+       o.name,
+       o.created_at,
+       u.username,
+       u.avatar_data,
+       COALESCE(
+         json_agg(
+           json_build_object(
+             'id',         ci.id,
+             'name',       ci.name,
+             'category',   ci.category,
+             'image_data', ci.image_data,
+             'position',   oi.position
+           ) ORDER BY oi.position
+         ) FILTER (WHERE ci.id IS NOT NULL),
+         '[]'
+       ) AS items
+     ${baseQuery}
+     GROUP BY o.id, u.username, u.avatar_data
+     ORDER BY o.created_at DESC
+     LIMIT $2 OFFSET $3`,
+    [user_id, size, offset],
+  );
+
+  res.json({
+    data: result.rows,
+    meta: {
+      page,
+      size,
+      total: count,
+      totalPages: Math.ceil(count / size),
+    },
+  });
+});
+
 router.get("/:id", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {

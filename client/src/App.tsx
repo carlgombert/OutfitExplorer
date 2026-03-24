@@ -14,18 +14,20 @@ import Messages from './pages/Messages'
 import Login from './pages/Login'
 import CreateAccount from './pages/CreateAccount'
 import Calendar from './pages/Calendar'
+import Landing from './pages/Landing'
 
 export default function App() {
   return (
     <Routes>
       {/* Public routes */}
+      <Route path="/home" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/create-account" element={<CreateAccount />} />
 
       {/* Protected routes — redirect to /login if not authenticated */}
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Landing />} />
           <Route path="/edit_profile" element={<EditProfile />} />
           <Route path="/closet" element={<Closet />} />
           <Route path="/outfits" element={<Outfits />} />
@@ -34,6 +36,7 @@ export default function App() {
           <Route path="/feed" element={<Friends />} />
           <Route path="/friends" element={<FriendsList />} />
           <Route path="/add-friends" element={<AddFriends />} />
+          <Route path="/user/:username/friends" element={<FriendsList />} />
           <Route path="/messages" element={<Messages />} />
           <Route path="/user/:username" element={<UserDetail />} />
         </Route>

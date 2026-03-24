@@ -20,14 +20,14 @@ router.post("/request/:username", async (req: Request, res: Response) => {
     return;
   }
 
-  const addressee_id = addressee.rows[0];
+  const addressee_id = addressee.rows[0].id;
 
   const result = await pool.query(
-    "INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2) RETURNING status",
+    "INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING status",
     [user_id, addressee_id],
   );
 
-  res.status(201).json(result.rows[0]);
+  res.status(201).json(result.rows[0] || { status: "pending" });
 });
 
 router.post("/accept/:username", async (req: Request, res: Response) => {
@@ -46,17 +46,17 @@ router.post("/accept/:username", async (req: Request, res: Response) => {
     return;
   }
 
-  const requester_id = requester.rows[0];
+  const requester_id = requester.rows[0].id;
 
   const result = await pool.query(
-    `UPDATE friendships SET status = 'accepted' AND updated_at = NOW() WHERE addressee_id = $1 AND requester_id = $2 RETURNING status`,
+    `UPDATE friendships SET status = 'accepted', updated_at = NOW() WHERE addressee_id = $1 AND requester_id = $2 RETURNING status`,
     [user_id, requester_id],
   );
 
   res.status(201).json(result.rows[0]);
 });
 
-router.get("/me", async (req: Request, res: Response) => {
+router.get("/friends/me", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {
     res.status(401).json({ error: "Unauthorized" });
@@ -67,17 +67,18 @@ router.get("/me", async (req: Request, res: Response) => {
     `
     SELECT id, username, avatar_data
     FROM users
-    WHERE id IN
-    (SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
-    INTERSECT
-    SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted')
+    WHERE id IN (
+      SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+      UNION
+      SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+    )
     `,
     [user_id],
   );
   res.status(200).json(result.rows);
 });
 
-router.get("/:username", async (req: Request, res: Response) => {
+router.get("/friends/:username", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {
     res.status(401).json({ error: "Unauthorized" });
@@ -93,16 +94,17 @@ router.get("/:username", async (req: Request, res: Response) => {
     return;
   }
 
-  const user = subject.rows[0];
+  const user = subject.rows[0].id;
 
   const result = await pool.query(
     `
     SELECT id, username, avatar_data
     FROM users
-    WHERE id IN
-    (SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
-    INTERSECT
-    SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted')
+    WHERE id IN (
+      SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+      UNION
+      SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+    )
     `,
     [user],
   );
@@ -118,18 +120,75 @@ router.get("/alerts", async (req: Request, res: Response) => {
 
   const result = await pool.query(
     `
-    SELECT id, username, avatar_data
-    FROM users
-    WHERE id IN
-    (SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'pending')
+    SELECT u.id, u.username, u.avatar_data
+    FROM users u
+    JOIN friendships f ON f.requester_id = u.id
+    WHERE f.addressee_id = $1 AND f.status = 'pending'
     `,
     [user_id],
   );
   res.status(200).json(result.rows);
 });
 
-router.delete("/:id", async (req: Request, res: Response) => {});
+router.get("/status/:username", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
 
-router.get("/user/:userId", async (req: Request, res: Response) => {});
+  const { username } = req.params;
+  const target = await pool.query("SELECT id FROM users WHERE username = $1", [username]);
+  if (target.rows.length === 0) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  const target_id = target.rows[0].id;
+
+  const result = await pool.query(
+    "SELECT requester_id, addressee_id, status FROM friendships WHERE (requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1)",
+    [user_id, target_id],
+  );
+
+  if (result.rows.length === 0) {
+    res.json({ status: "none" });
+    return;
+  }
+
+  const friendship = result.rows[0];
+  if (friendship.status === "accepted") {
+    res.json({ status: "accepted" });
+  } else if (friendship.requester_id === user_id) {
+    res.json({ status: "pending_sent" });
+  } else {
+    res.json({ status: "pending_received" });
+  }
+});
+
+router.delete("/:username", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { username } = req.params;
+
+  const target = await pool.query("SELECT id FROM users WHERE username = $1", [username]);
+  if (target.rows.length === 0) {
+    res.status(404).json({ error: "User not found" });
+    return;
+  }
+
+  const target_id = target.rows[0].id;
+
+  await pool.query(
+    "DELETE FROM friendships WHERE (requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1)",
+    [user_id, target_id],
+  );
+
+  res.status(204).send();
+});
 
 export default router;

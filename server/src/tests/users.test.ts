@@ -22,7 +22,9 @@ describe("Users Routes", () => {
     it("should create a new user and return a token", async () => {
       const userData = { username: "testuser", email: "test@example.com", password: "password123" };
       
-      // Mock existing user check
+      // Mock existing email check
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
+      // Mock existing username check
       vi.mocked(pool.query).mockResolvedValueOnce({ rows: [] } as any);
       // Mock hash
       vi.mocked(bcrypt.hash).mockResolvedValue("hashedpassword" as never);
@@ -34,17 +36,17 @@ describe("Users Routes", () => {
       vi.mocked(jwt.sign).mockReturnValue("mocktoken" as any);
 
       const response = await request(app)
-        .post("/users/create")
+        .post("/api/users/create")
         .send(userData);
 
       expect(response.status).toBe(201);
       expect(response.body).toHaveProperty("token", "mocktoken");
-      expect(response.body.user).toHaveProperty("username", "testuser");
+      expect(response.body).toHaveProperty("username", "testuser");
     });
 
     it("should return 400 if fields are missing", async () => {
       const response = await request(app)
-        .post("/users/create")
+        .post("/api/users/create")
         .send({ username: "testuser" });
 
       expect(response.status).toBe(400);
@@ -57,7 +59,7 @@ describe("Users Routes", () => {
       vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: "1" }] } as any);
 
       const response = await request(app)
-        .post("/users/create")
+        .post("/api/users/create")
         .send(userData);
 
       expect(response.status).toBe(409);
@@ -77,7 +79,7 @@ describe("Users Routes", () => {
       vi.mocked(jwt.sign).mockReturnValue("mocktoken" as any);
 
       const response = await request(app)
-        .post("/users/login")
+        .post("/api/users/login")
         .send(loginData);
 
       expect(response.status).toBe(200);
@@ -94,7 +96,7 @@ describe("Users Routes", () => {
       vi.mocked(bcrypt.compare).mockResolvedValue(false as never);
 
       const response = await request(app)
-        .post("/users/login")
+        .post("/api/users/login")
         .send(loginData);
 
       expect(response.status).toBe(400);

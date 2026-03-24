@@ -9,8 +9,26 @@ export interface Outfit {
   id: string
   name: string
   items: ClothingItem[]
+  username?: string
+  avatar_data?: string
   created_at: string
   updated_at: string
+}
+
+export async function fetchFriendsOutfits(
+  page = 1,
+  size = 10,
+): Promise<PaginatedOutfits> {
+  const q = new URLSearchParams({
+    page: String(page),
+    size: String(size),
+  })
+
+  const res = await apiFetch(`${API_BASE}/outfits/friends?${q.toString()}`, {
+    headers: authHeaders(),
+  })
+  if (!res.ok) throw new Error('Failed to fetch friends outfits')
+  return res.json()
 }
 
 export interface PaginatedOutfits {

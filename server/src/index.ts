@@ -6,6 +6,7 @@ import pool from "./db";
 import usersRouter from "./routes/users";
 import itemsRouter from "./routes/items";
 import outfitsRouter from "./routes/outfits";
+import friendshipRouter from "./routes/friendship";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -25,6 +26,7 @@ app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use("/api/users", usersRouter);
 app.use("/api/items", itemsRouter);
 app.use("/api/outfits", outfitsRouter);
+app.use("/api/friendship", friendshipRouter);
 
 // Serve static files from the React app (if built)
 const clientPath = path.join(__dirname, "../../client/dist");
