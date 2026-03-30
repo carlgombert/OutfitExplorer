@@ -5,3 +5,5 @@ wardrobe.pem
 notes.md
 .env
 server/node_modules
+client/package-lock.json
+server/package-lock.json

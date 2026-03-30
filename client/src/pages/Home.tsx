@@ -7,7 +7,7 @@ import logo from '../assets/logo.png'
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex flex-col p-2 md:p-4 gap-2">
+    <div className="min-h-[100dvh] flex flex-col p-2 md:p-4 gap-2">
       <div className="xp-window flex-1 flex flex-col">
         <div className="xp-titlebar justify-between">
           <div className="flex items-center gap-1.5">
@@ -19,7 +19,7 @@ export default function Home() {
         <div className="flex flex-col md:flex-row flex-1">
 
           {/* Page content */}
-          <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100vh-8rem)]">
+          <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
             <div className="flex flex-col items-center gap-6">
               {/* Hero panel */}
               <div className="xp-card p-6 max-w-2xl w-full text-center">

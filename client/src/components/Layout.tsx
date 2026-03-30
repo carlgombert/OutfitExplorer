@@ -1,12 +1,13 @@
-import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useState } from 'react';
+import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import shirtIcon from '../assets/shirt.svg'
-import closetIcon from '../assets/closet.svg'
-import friendsIcon from '../assets/friends.svg'
-import profileIcon from '../assets/profile.svg'
-import settingsIcon from '../assets/settings.svg'
-import logo from '../assets/logo.png'
+import shirtIcon from '../assets/shirt.svg';
+import closetIcon from '../assets/closet.svg';
+import friendsIcon from '../assets/friends.svg';
+import profileIcon from '../assets/profile.svg';
+import settingsIcon from '../assets/settings.svg';
+import messageIcon from '../assets/message.svg';
+import logo from '../assets/logo.png';
 
 export default function Layout() {
   const { username } = useAuth();
@@ -24,12 +25,13 @@ export default function Layout() {
     { to: '/alerts', label: '/alerts', icon: '🔔' },
     */
     { to: '/friends', label: '/friends', icon: friendsIcon },
+    { to: '/messages', label: '/messages', icon: messageIcon },
     { to: '/user/' + (username || ''), label: '/profile', icon: profileIcon },
     { to: '/edit_profile', label: '/settings', icon: settingsIcon },
   ]
 
   return (
-    <div className="min-h-screen flex flex-col p-2 md:p-4 gap-2">
+    <div className="min-h-[100dvh] flex flex-col p-2 md:p-4 gap-2">
       <div className="xp-window flex-1 flex flex-col">
         <div className="xp-titlebar justify-between">
           <div className="flex items-center gap-1.5">
@@ -56,7 +58,7 @@ export default function Layout() {
           </nav>
 
           {/* Page content */}
-          <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100vh-8rem)]">
+          <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
             <Outlet />
           </div>
         </div>

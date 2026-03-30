@@ -26,17 +26,43 @@ Outfit Explorer also lets you connect with friends. Search for other users, send
 
 - **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries.
 
+- **Real-time Messaging** — integrated Socket.IO with JWT authentication to provide instant, real-time messaging between friends.
+
 - **Automated Testing** — comprehensive unit and integration test suite using Vitest and Supertest
 
 ## Technologies Used
 
 | Layer    | Stack                           |
 | -------- | ------------------------------- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS, TensorFlow.js, TanStack Query |
-| Server   | Node.js, Express.js, TypeScript |
+| Frontend | React, TypeScript, Vite, Tailwind CSS, TensorFlow.js, TanStack Query, Socket.IO Client |
+| Server   | Node.js, Express.js, TypeScript, Socket.IO |
 | Testing  | Vitest, Supertest              |
 | Database | PostgreSQL                      |
 | Infra    | AWS EC2, Docker, Cloudflare         |
+
+```mermaid
+graph TD
+    User([User Device]) -->|HTTPS| Cloudflare[Cloudflare DNS/Proxy]
+    Cloudflare --> EC2[AWS EC2 Instance]
+    
+    subgraph Browser [User Browser]
+        Frontend[React Frontend App]
+    end
+
+    subgraph ServerEnvironment [Application Environment]
+        Backend[Express.js API]
+        Socket[Socket.IO Engine]
+        DB[(PostgreSQL Database)]
+    end
+
+    EC2 -->|Serve| Frontend
+    Frontend <-->|REST API| Backend
+    Frontend <==>|Real-time| Socket
+    
+    Backend <-->|SQL| DB
+    Socket -->|Store Messages| DB
+    Backend --- Socket
+```
 
 ## Development & Deployment
 

@@ -129,6 +129,15 @@ export default function UserDetail() {
                   {getFriendButtonLabel()}
                 </button>
               )}
+              {!isOwnProfile && isFriend && (
+                <Link
+                  to="/messages"
+                  state={{ to: username }}
+                  className="btn-xp w-full py-2 text-center"
+                >
+                  Message
+                </Link>
+              )}
               {!isOwnProfile && (
                 <Link
                   to={`/user/${username}/friends`}

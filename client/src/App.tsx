@@ -15,8 +15,10 @@ import Login from './pages/Login'
 import CreateAccount from './pages/CreateAccount'
 import Calendar from './pages/Calendar'
 import Landing from './pages/Landing'
+import { inputZoomControl } from './hooks/InputZoomControl';
 
 export default function App() {
+  inputZoomControl();
   return (
     <Routes>
       {/* Public routes */}

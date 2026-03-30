@@ -5,10 +5,12 @@ import http from "http";
 import { Server as SocketIOServer } from "socket.io";
 import cors from "cors";
 import pool from "./db";
+import jwt from "jsonwebtoken";
 import usersRouter from "./routes/users";
 import itemsRouter from "./routes/items";
 import outfitsRouter from "./routes/outfits";
 import friendshipRouter from "./routes/friendship";
+import messagesRouter from "./routes/messages";
 
 
 const app = express();
@@ -21,12 +23,35 @@ const io = new SocketIOServer(server, {
   },
 });
 
+const userSockets = new Map<string, string>();
+
+io.use((socket, next) => {
+  const token = socket.handshake.auth.token;
+  if (!token) return next(new Error("Authentication error"));
+
+  try {
+    const JWT_SECRET = process.env.JWT_SECRET || "";
+    const payload = jwt.verify(token, JWT_SECRET) as { id: string };
+    (socket as any).userId = payload.id;
+    next();
+  } catch (err) {
+    next(new Error("Authentication error"));
+  }
+});
+
 io.on("connection", (socket) => {
-  console.log("A user connected:", socket.id);
+  const userId = (socket as any).userId;
+  userSockets.set(userId, socket.id);
+  console.log("User connected:", userId, socket.id);
+
   socket.on("disconnect", () => {
-    console.log("User disconnected:", socket.id);
+    userSockets.delete(userId);
+    console.log("User disconnected:", userId);
   });
 });
+
+app.set("io", io);
+app.set("userSockets", userSockets);
 
 // Allow requests from the Vite dev server
 app.use(
@@ -44,6 +69,7 @@ app.use("/api/users", usersRouter);
 app.use("/api/items", itemsRouter);
 app.use("/api/outfits", outfitsRouter);
 app.use("/api/friendship", friendshipRouter);
+app.use("/api/messages", messagesRouter);
 
 // Serve static files from the React app (if built)
 const clientPath = path.join(__dirname, "../../client/dist");

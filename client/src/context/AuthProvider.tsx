@@ -10,6 +10,7 @@ import {
     setAuthFailureHandler,
     fetchUserProfile,
 } from '../api/auth'
+import { getSocket, disconnectSocket } from '../api/socket'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [token, setToken] = useState<string | null>(getStoredToken)
@@ -23,12 +24,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Verify session on mount (catches deleted accounts)
     useEffect(() => {
         if (token) {
+            getSocket();
             fetchUserProfile().catch(err => {
                 console.warn('Session validation failed:', err.message)
                 // apiFetch handles the actual logout call if it was a 401/404
             })
         }
-    }, [])
+    }, [token])
 
     async function login(email: string, password: string) {
         const data = await loginUser(email, password)
@@ -49,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     function logout() {
+        disconnectSocket()
         clearAuth()
         setToken(null)
         setUsername(null)
