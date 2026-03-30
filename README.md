@@ -34,7 +34,7 @@ Outfit Explorer also lets you connect with friends. Search for other users, send
 
 | Layer    | Stack                           |
 | -------- | ------------------------------- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS, TensorFlow.js, TanStack Query, Socket.IO Client |
+| Frontend | React, TypeScript, Tailwind CSS, TensorFlow.js, TanStack Query |
 | Server   | Node.js, Express.js, TypeScript, Socket.IO |
 | Testing  | Vitest, Supertest              |
 | Database | PostgreSQL                      |
