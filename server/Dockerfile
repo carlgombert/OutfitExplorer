@@ -10,7 +10,7 @@ RUN npm run build
 FROM node:20-alpine AS client-build
 WORKDIR /app/client
 COPY client/package*.json ./
-RUN npm ci
+RUN npm install --no-audit --no-fund
 COPY client/ ./
 RUN npm run build
 
