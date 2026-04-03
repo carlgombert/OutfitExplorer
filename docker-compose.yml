@@ -33,6 +33,11 @@ services:
     env_file:
       - .env
     environment:
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-wardrobe}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       AWS_REGION: ${AWS_REGION}
       S3_BUCKET: ${S3_BUCKET}

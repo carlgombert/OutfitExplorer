@@ -1,0 +1,12 @@
+services:
+  # In production, we don't run local postgres/redis containers
+  # The server connects to AWS managed services instead
+  db:
+    profiles: ["disabled"]
+
+  redis:
+    profiles: ["disabled"]
+
+  server:
+    depends_on: []
+    # AWS services are accessed via environment variables, not docker depends_on
