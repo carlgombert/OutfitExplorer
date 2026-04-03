@@ -1,127 +1,141 @@
-import { useState, useCallback, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
-import { useTheme } from '../context/ThemeContext'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchUserProfile, updateUserProfile } from '../api/auth'
-import Cropper from 'react-easy-crop'
-import type { Area } from 'react-easy-crop'
-import profilePic from '../assets/profile_picture.webp'
-import githubIcon from '../assets/github.svg'
+import { useState, useCallback, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fetchUserProfile, updateUserProfile } from "../api/auth";
+import Cropper from "react-easy-crop";
+import type { Area } from "react-easy-crop";
+import profilePic from "../assets/profile_picture.webp";
+import githubIcon from "../assets/github.svg";
 
 function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
   return new Promise((resolve) => {
-    const image = new Image()
-    image.src = imageSrc
+    const image = new Image();
+    image.src = imageSrc;
     image.onload = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = crop.width
-      canvas.height = crop.height
-      const ctx = canvas.getContext('2d')!
-      ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
-      resolve(canvas.toDataURL('image/jpeg'))
-    }
-  })
+      const canvas = document.createElement("canvas");
+      canvas.width = crop.width;
+      canvas.height = crop.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(
+        image,
+        crop.x,
+        crop.y,
+        crop.width,
+        crop.height,
+        0,
+        0,
+        crop.width,
+        crop.height,
+      );
+      resolve(canvas.toDataURL("image/jpeg"));
+    };
+  });
 }
 
 function createAvatarThumbnail(imageSrc: string, size = 96): Promise<string> {
   return new Promise((resolve) => {
-    const image = new Image()
-    image.src = imageSrc
+    const image = new Image();
+    image.src = imageSrc;
     image.onload = () => {
-      const canvas = document.createElement('canvas')
-      canvas.width = size
-      canvas.height = size
-      const ctx = canvas.getContext('2d')!
-      ctx.drawImage(image, 0, 0, size, size)
-      resolve(canvas.toDataURL('image/jpeg', 0.72))
-    }
-  })
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, 0, 0, size, size);
+      resolve(canvas.toDataURL("image/jpeg", 0.72));
+    };
+  });
 }
 
 export default function EditProfile() {
-  const navigate = useNavigate()
-  const { logout, setUsername: setAuthUsername } = useAuth()
-  const { isDark, toggleTheme } = useTheme()
-  const queryClient = useQueryClient()
+  const navigate = useNavigate();
+  const { logout, setUsername: setAuthUsername } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
+  const queryClient = useQueryClient();
 
   // Fetch profile data
-  const { data: profile, isLoading, error: fetchError } = useQuery({
-    queryKey: ['profile'],
+  const {
+    data: profile,
+    isLoading,
+    error: fetchError,
+  } = useQuery({
+    queryKey: ["profile"],
     queryFn: fetchUserProfile,
-  })
+  });
 
   // Profile mutation
   const updateMutation = useMutation({
     mutationFn: updateUserProfile,
     onSuccess: (data) => {
-      queryClient.setQueryData(['profile'], data)
-      setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
-      setError(null)
+      queryClient.setQueryData(["profile"], data);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+      setError(null);
       // Update AuthContext and localStorage if username changed
       if (data && data.username) {
-        setAuthUsername(data.username)
-        localStorage.setItem('username', data.username)
+        setAuthUsername(data.username);
+        localStorage.setItem("username", data.username);
       }
     },
     onError: (err: Error) => {
-      setError(err.message)
-    }
-  })
+      setError(err.message);
+    },
+  });
 
   // Local form state
-  const [username, setUsername] = useState('')
-  const [bio, setBio] = useState('')
-  const [isPrivate, setIsPrivate] = useState(false)
-  const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
-  const [avatarThumbSrc, setAvatarThumbSrc] = useState<string | null>(null)
-  const [saved, setSaved] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [username, setUsername] = useState("");
+  const [bio, setBio] = useState("");
+  const [isPrivate, setIsPrivate] = useState(false);
+  const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
+  const [avatarThumbSrc, setAvatarThumbSrc] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Sync local state when data is loaded
   useEffect(() => {
     if (profile) {
-      setUsername(profile.username)
-      setBio(profile.bio || '')
-      setIsPrivate(profile.is_private)
-      setAvatarSrc(profile.avatar_data || null)
-      setAvatarThumbSrc(profile.avatar_thumbnail_data || null)
+      setUsername(profile.username);
+      setBio(profile.bio || "");
+      setIsPrivate(profile.is_private);
+      setAvatarSrc(profile.avatar_data || null);
+      setAvatarThumbSrc(profile.avatar_thumbnail_data || null);
     }
-  }, [profile])
+  }, [profile]);
 
   // Crop state
-  const [cropSrc, setCropSrc] = useState<string | null>(null)
-  const [crop, setCrop] = useState({ x: 0, y: 0 })
-  const [zoom, setZoom] = useState(1)
-  const [croppedArea, setCroppedArea] = useState<Area | null>(null)
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedArea, setCroppedArea] = useState<Area | null>(null);
 
-  const fileRef = useRef<HTMLInputElement>(null)
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const onCropComplete = useCallback((_: Area, croppedAreaPixels: Area) => {
-    setCroppedArea(croppedAreaPixels)
-  }, [])
+    setCroppedArea(croppedAreaPixels);
+  }, []);
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
     reader.onload = () => {
-      setCropSrc(reader.result as string)
-      setCrop({ x: 0, y: 0 })
-      setZoom(1)
-    }
-    reader.readAsDataURL(file)
-    e.target.value = ''
+      setCropSrc(reader.result as string);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
   }
 
   async function handleCropSave() {
-    if (!cropSrc || !croppedArea) return
-    const cropped = await getCroppedImg(cropSrc, croppedArea)
-    const thumb = await createAvatarThumbnail(cropped)
-    setAvatarSrc(cropped)
-    setAvatarThumbSrc(thumb)
-    setCropSrc(null)
+    if (!cropSrc || !croppedArea) return;
+    const cropped = await getCroppedImg(cropSrc, croppedArea);
+    const thumb = await createAvatarThumbnail(cropped);
+    setAvatarSrc(cropped);
+    setAvatarThumbSrc(thumb);
+    setCropSrc(null);
   }
 
   const handleSave = () => {
@@ -131,11 +145,17 @@ export default function EditProfile() {
       is_private: isPrivate,
       avatar_data: avatarSrc || undefined,
       avatar_thumbnail_data: avatarThumbSrc || undefined,
-    })
-  }
+    });
+  };
 
-  if (isLoading) return <div className="p-10 text-center">Loading profile...</div>
-  if (fetchError) return <div className="p-10 text-center text-red-500">Error: {(fetchError as Error).message}</div>
+  if (isLoading)
+    return <div className="p-10 text-center">Loading profile...</div>;
+  if (fetchError)
+    return (
+      <div className="p-10 text-center text-red-500">
+        Error: {(fetchError as Error).message}
+      </div>
+    );
 
   return (
     <div className="space-y-4 max-w-md mx-auto pb-10">
@@ -156,7 +176,10 @@ export default function EditProfile() {
             onChange={handleFileChange}
             className="hidden"
           />
-          <button className="btn-xp text-xs" onClick={() => fileRef.current?.click()}>
+          <button
+            className="btn-xp text-xs"
+            onClick={() => fileRef.current?.click()}
+          >
             Change Picture
           </button>
         </div>
@@ -194,16 +217,20 @@ export default function EditProfile() {
         <div className="flex items-center justify-between gap-3 py-1">
           <div className="flex flex-col">
             <span className="text-xs font-semibold">Private Profile</span>
-            <span className="text-[11px] text-xp-muted text-left">Only friends can see your outfits</span>
+            <span className="text-[11px] text-xp-muted text-left">
+              Only friends can see your outfits
+            </span>
           </div>
           <button
-            onClick={() => setIsPrivate(p => !p)}
-            className={`relative w-10 h-5 rounded-full transition-colors ${isPrivate ? 'bg-xp-blue' : 'bg-[#aca899]'
-              }`}
+            onClick={() => setIsPrivate((p) => !p)}
+            className={`relative w-10 h-5 rounded-full transition-colors ${
+              isPrivate ? "bg-xp-blue" : "bg-[#aca899]"
+            }`}
           >
             <span
-              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${isPrivate ? 'translate-x-5' : ''
-                }`}
+              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                isPrivate ? "translate-x-5" : ""
+              }`}
             />
           </button>
         </div>
@@ -212,16 +239,20 @@ export default function EditProfile() {
         <div className="flex items-center justify-between gap-3 py-1">
           <div className="flex flex-col">
             <span className="text-xs font-semibold">Dark Mode</span>
-            <span className="text-[11px] text-xp-muted text-left">Switch between light and dark themes</span>
+            <span className="text-[11px] text-xp-muted text-left">
+              Switch between light and dark themes
+            </span>
           </div>
           <button
             onClick={toggleTheme}
-            className={`relative w-10 h-5 rounded-full transition-colors ${isDark ? 'bg-xp-blue' : 'bg-[#aca899]'
-              }`}
+            className={`relative w-10 h-5 rounded-full transition-colors ${
+              isDark ? "bg-xp-blue" : "bg-[#aca899]"
+            }`}
           >
             <span
-              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${isDark ? 'translate-x-5' : ''
-                }`}
+              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                isDark ? "translate-x-5" : ""
+              }`}
             />
           </button>
         </div>
@@ -233,7 +264,7 @@ export default function EditProfile() {
             onClick={handleSave}
             disabled={updateMutation.isPending}
           >
-            {updateMutation.isPending ? 'Saving...' : 'Save Changes'}
+            {updateMutation.isPending ? "Saving..." : "Save Changes"}
           </button>
           {saved && (
             <span className="text-xs text-green-600 font-bold">Saved ✓</span>
@@ -245,8 +276,8 @@ export default function EditProfile() {
           <button
             className="btn-xp text-xs w-full"
             onClick={() => {
-              logout()
-              navigate('/login')
+              logout();
+              navigate("/login");
             }}
           >
             Log Out
@@ -300,7 +331,10 @@ export default function EditProfile() {
               </div>
 
               <div className="flex gap-2 justify-end">
-                <button className="btn-xp px-4" onClick={() => setCropSrc(null)}>
+                <button
+                  className="btn-xp px-4"
+                  onClick={() => setCropSrc(null)}
+                >
                   Cancel
                 </button>
                 <button className="btn-xp-green px-4" onClick={handleCropSave}>
@@ -312,5 +346,5 @@ export default function EditProfile() {
         </div>
       )}
     </div>
-  )
+  );
 }

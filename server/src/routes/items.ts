@@ -1,6 +1,7 @@
 import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
+import { buildS3ObjectUrl } from "../util/s3";
 
 const router = Router();
 
@@ -82,12 +83,18 @@ router.get("/:id/thumbnail", async (req: Request, res: Response) => {
   const { id } = req.params;
 
   const result = await pool.query(
-    "SELECT COALESCE(thumbnail_data, image_data) AS image_data FROM clothing_items WHERE id = $1",
+    "SELECT thumbnail_key, COALESCE(thumbnail_data, image_data) AS image_data FROM clothing_items WHERE id = $1",
     [id],
   );
 
   if (result.rowCount === 0 || !result.rows[0]?.image_data) {
     res.status(404).json({ error: "Image not found" });
+    return;
+  }
+
+  const s3Url = buildS3ObjectUrl(result.rows[0].thumbnail_key as string | null | undefined);
+  if (s3Url) {
+    res.redirect(302, s3Url);
     return;
   }
 
@@ -106,10 +113,16 @@ router.get("/:id/thumbnail", async (req: Request, res: Response) => {
 router.get("/:id/image", async (req: Request, res: Response) => {
   const { id } = req.params;
 
-  const result = await pool.query("SELECT image_data FROM clothing_items WHERE id = $1", [id]);
+  const result = await pool.query("SELECT image_key, image_data FROM clothing_items WHERE id = $1", [id]);
 
   if (result.rowCount === 0 || !result.rows[0]?.image_data) {
     res.status(404).json({ error: "Image not found" });
+    return;
+  }
+
+  const s3Url = buildS3ObjectUrl(result.rows[0].image_key as string | null | undefined);
+  if (s3Url) {
+    res.redirect(302, s3Url);
     return;
   }
 

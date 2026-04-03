@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
+import { buildS3ObjectUrl } from "../util/s3";
 
 const router = Router();
 const MESSAGE_CACHE_TTL_SECONDS = 5;
@@ -24,14 +25,14 @@ router.get("/", async (req: Request, res: Response) => {
 
     // 1. Find all conversations for this user
     const convResult = await pool.query(
-      `SELECT c.id AS conversation_id, u.username, u.avatar_data, MAX(m.sent_at) as last_activity
+      `SELECT c.id AS conversation_id, u.username, u.avatar_data, u.avatar_thumbnail_key, u.avatar_key, MAX(m.sent_at) as last_activity
        FROM conversation_participants cp1
        JOIN conversation_participants cp2 ON cp1.conversation_id = cp2.conversation_id
        JOIN users u ON u.id = cp2.user_id
        JOIN conversations c ON c.id = cp1.conversation_id
        LEFT JOIN messages m ON m.conversation_id = c.id
        WHERE cp1.user_id = $1 AND cp2.user_id != $1
-       GROUP BY c.id, u.username, u.avatar_data
+      GROUP BY c.id, u.username, u.avatar_data, u.avatar_thumbnail_key, u.avatar_key
        ORDER BY last_activity DESC NULLS LAST`,
       [user_id],
     );
@@ -72,7 +73,12 @@ router.get("/", async (req: Request, res: Response) => {
       return {
         id: conv.conversation_id,
         username: conv.username,
-        avatar_data: conv.avatar_data,
+        avatar_data:
+          buildS3ObjectUrl(
+            (conv.avatar_thumbnail_key as string | null | undefined) ||
+              (conv.avatar_key as string | null | undefined),
+          ) ||
+          conv.avatar_data,
         messages: convMessages,
       };
     });

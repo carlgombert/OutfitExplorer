@@ -2,10 +2,47 @@ import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
+import { buildS3ObjectUrl } from "../util/s3";
 
 const router = Router();
 const FEED_CACHE_TTL_SECONDS = 15;
 const ENGAGEMENT_CACHE_TTL_SECONDS = 10;
+
+type JsonRow = Record<string, any>;
+
+function applyAvatarUrl(record: JsonRow): JsonRow {
+  const key =
+    (record.avatar_thumbnail_key as string | null | undefined) ||
+    (record.avatar_key as string | null | undefined);
+  const url = buildS3ObjectUrl(key);
+  if (url) {
+    record.avatar_data = url;
+  }
+  delete record.avatar_thumbnail_key;
+  delete record.avatar_key;
+  return record;
+}
+
+function applyItemUrls(record: JsonRow): JsonRow {
+  const thumbUrl = buildS3ObjectUrl(record.thumbnail_key as string | null | undefined);
+  const imageUrl = buildS3ObjectUrl(record.image_key as string | null | undefined);
+  if (thumbUrl) {
+    record.thumbnail_url = thumbUrl;
+    record.image_data = thumbUrl;
+  }
+  if (imageUrl) {
+    record.image_url = imageUrl;
+  }
+  delete record.thumbnail_key;
+  delete record.image_key;
+  return record;
+}
+
+function mapOutfitRow(row: JsonRow) {
+  const mapped = { ...row };
+  mapped.items = (mapped.items || []).map((item: JsonRow) => applyItemUrls({ ...item }));
+  return mapped;
+}
 
 router.post("/", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
@@ -82,6 +119,8 @@ router.get("/", async (req: Request, res: Response) => {
              'name',       ci.name,
              'category',   ci.category,
              'image_data', ci.image_data,
+             'image_key',  ci.image_key,
+             'thumbnail_key', ci.thumbnail_key,
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
@@ -95,7 +134,7 @@ router.get("/", async (req: Request, res: Response) => {
   );
 
   res.json({
-    data: result.rows,
+    data: result.rows.map(mapOutfitRow),
     meta: {
       page,
       size,
@@ -143,16 +182,25 @@ router.get("/friends", async (req: Request, res: Response) => {
   const count = parseInt(countResult.rows[0].count);
 
   const result = await pool.query(
-    `SELECT
+    `WITH paginated_outfits AS (
+       SELECT id, name, created_at, user_id
+       FROM outfits
+       WHERE user_id IN (${friendsQuery})
+       ORDER BY created_at DESC
+       LIMIT $2 OFFSET $3
+     )
+     SELECT
        o.id,
        o.name,
        o.created_at,
        u.username,
        COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data,
+       u.avatar_thumbnail_key,
+       u.avatar_key,
        COALESCE(lc.likes_count, 0)::int AS likes_count,
        COALESCE(lm.liked_by_me, false) AS liked_by_me,
        COALESCE(cc.comments_count, 0)::int AS comments_count,
-      COALESCE(rc.recent_comments, '[]'::jsonb) AS recent_comments,
+       COALESCE(rc.recent_comments, '[]'::jsonb) AS recent_comments,
        COALESCE(
          json_agg(
            json_build_object(
@@ -160,13 +208,14 @@ router.get("/friends", async (req: Request, res: Response) => {
              'name',       ci.name,
              'category',   ci.category,
              'image_data', COALESCE(ci.thumbnail_data, ci.image_data),
-             'thumbnail_url', '/api/items/' || ci.id || '/thumbnail',
+             'thumbnail_key', ci.thumbnail_key,
+             'image_key', ci.image_key,
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
          '[]'
        ) AS items
-     FROM outfits o
+     FROM paginated_outfits o
      JOIN users u ON u.id = o.user_id
      LEFT JOIN LATERAL (
        SELECT COUNT(*) AS likes_count
@@ -193,13 +242,15 @@ router.get("/friends", async (req: Request, res: Response) => {
              'body', c.body,
              'created_at', c.created_at,
              'username', c.username,
-             'avatar_data', c.avatar_data
+             'avatar_data', c.avatar_data,
+             'avatar_thumbnail_key', c.avatar_thumbnail_key,
+             'avatar_key', c.avatar_key
            ) ORDER BY c.created_at ASC
          ),
          '[]'::jsonb
        ) AS recent_comments
        FROM (
-         SELECT oc.id, oc.body, oc.created_at, uc.username, COALESCE(uc.avatar_thumbnail_data, uc.avatar_data) AS avatar_data
+         SELECT oc.id, oc.body, oc.created_at, uc.username, COALESCE(uc.avatar_thumbnail_data, uc.avatar_data) AS avatar_data, uc.avatar_thumbnail_key, uc.avatar_key
          FROM outfit_comments oc
          JOIN users uc ON uc.id = oc.user_id
          WHERE oc.outfit_id = o.id
@@ -209,15 +260,22 @@ router.get("/friends", async (req: Request, res: Response) => {
      ) rc ON true
      LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
      LEFT JOIN clothing_items ci ON ci.id = oi.clothing_item_id
-     WHERE o.user_id IN (${friendsQuery})
-     GROUP BY o.id, u.username, COALESCE(u.avatar_thumbnail_data, u.avatar_data), lc.likes_count, lm.liked_by_me, cc.comments_count, rc.recent_comments
-     ORDER BY o.created_at DESC
-     LIMIT $2 OFFSET $3`,
+     GROUP BY o.id, o.name, o.created_at, u.username, COALESCE(u.avatar_thumbnail_data, u.avatar_data), u.avatar_thumbnail_key, u.avatar_key, lc.likes_count, lm.liked_by_me, cc.comments_count, rc.recent_comments
+     ORDER BY o.created_at DESC`,
     [user_id, size, offset],
   );
 
+  const mappedData = result.rows.map((row) => {
+    const outfit = mapOutfitRow(row);
+    applyAvatarUrl(outfit);
+    outfit.recent_comments = (outfit.recent_comments || []).map((comment: JsonRow) =>
+      applyAvatarUrl({ ...comment }),
+    );
+    return outfit;
+  });
+
   const payload = {
-    data: result.rows,
+    data: mappedData,
     meta: {
       page,
       size,
@@ -252,6 +310,8 @@ router.get("/:id", async (req: Request, res: Response) => {
              'name',       ci.name,
              'category',   ci.category,
              'image_data', ci.image_data,
+             'image_key', ci.image_key,
+             'thumbnail_key', ci.thumbnail_key,
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
@@ -270,7 +330,7 @@ router.get("/:id", async (req: Request, res: Response) => {
     return;
   }
 
-  const outfit = result.rows[0];
+  const outfit = mapOutfitRow(result.rows[0]);
 
   res.json(outfit);
 });
@@ -313,6 +373,8 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
              'name',       ci.name,
              'category',   ci.category,
              'image_data', ci.image_data,
+             'image_key', ci.image_key,
+             'thumbnail_key', ci.thumbnail_key,
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
@@ -327,7 +389,7 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
     [userId],
   );
 
-  res.json(result.rows);
+  res.json(result.rows.map(mapOutfitRow));
 });
 
 router.get("/likes/:id", async (req: Request, res: Response) => {
@@ -382,7 +444,9 @@ router.get("/comments/:id", async (req: Request, res: Response) => {
     oc.body,
     oc.created_at,
     u.username,
-    COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data
+    COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data,
+    u.avatar_thumbnail_key,
+    u.avatar_key
     FROM outfit_comments oc
     LEFT JOIN users u ON u.id = oc.user_id
     WHERE outfit_id = $1
@@ -392,7 +456,7 @@ router.get("/comments/:id", async (req: Request, res: Response) => {
 
   await setCachedJson(cacheKey, result.rows, ENGAGEMENT_CACHE_TTL_SECONDS);
 
-  res.json(result.rows);
+  res.json(result.rows.map((row) => applyAvatarUrl({ ...row })));
 });
 
 router.post("/comment/:id", async (req: Request, res: Response) => {
@@ -419,17 +483,20 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
 
   const comment = result.rows[0];
 
-  const userResult = await pool.query(`SELECT username, COALESCE(avatar_thumbnail_data, avatar_data) AS avatar_data FROM users WHERE id = $1`, [
-    user_id,
-  ]);
+  const userResult = await pool.query(
+    `SELECT username, COALESCE(avatar_thumbnail_data, avatar_data) AS avatar_data, avatar_thumbnail_key, avatar_key FROM users WHERE id = $1`,
+    [user_id],
+  );
+
+  const mappedUser = applyAvatarUrl({ ...userResult.rows[0] });
 
   await deleteCacheByPrefix(`outfits:comments:${id}`);
   await deleteCacheByPrefix("outfits:friends:");
 
   res.status(201).json({
     ...comment,
-    username: userResult.rows[0]?.username,
-    avatar_data: userResult.rows[0]?.avatar_data,
+    username: mappedUser?.username,
+    avatar_data: mappedUser?.avatar_data,
   });
 });
 

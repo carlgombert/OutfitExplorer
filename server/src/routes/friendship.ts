@@ -2,10 +2,25 @@ import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
+import { buildS3ObjectUrl } from "../util/s3";
 
 const router = Router();
 const FRIENDS_CACHE_TTL_SECONDS = 30;
 const ALERTS_CACHE_TTL_SECONDS = 10;
+
+function mapAvatar(row: Record<string, any>) {
+  const mapped = { ...row };
+  const key =
+    (mapped.avatar_thumbnail_key as string | null | undefined) ||
+    (mapped.avatar_key as string | null | undefined);
+  const url = buildS3ObjectUrl(key);
+  if (url) {
+    mapped.avatar_data = url;
+  }
+  delete mapped.avatar_thumbnail_key;
+  delete mapped.avatar_key;
+  return mapped;
+}
 
 router.post("/request/:username", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
@@ -88,7 +103,7 @@ router.get("/friends/me", async (req: Request, res: Response) => {
 
   const result = await pool.query(
     `
-    SELECT id, username, avatar_data
+    SELECT id, username, avatar_data, avatar_thumbnail_key, avatar_key
     FROM users
     WHERE id IN (
       SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
@@ -99,8 +114,9 @@ router.get("/friends/me", async (req: Request, res: Response) => {
     [user_id],
   );
 
-  await setCachedJson(cacheKey, result.rows, FRIENDS_CACHE_TTL_SECONDS);
-  res.status(200).json(result.rows);
+  const mapped = result.rows.map(mapAvatar);
+  await setCachedJson(cacheKey, mapped, FRIENDS_CACHE_TTL_SECONDS);
+  res.status(200).json(mapped);
 });
 
 router.get("/friends/:username", async (req: Request, res: Response) => {
@@ -129,7 +145,7 @@ router.get("/friends/:username", async (req: Request, res: Response) => {
 
   const result = await pool.query(
     `
-    SELECT id, username, avatar_data
+    SELECT id, username, avatar_data, avatar_thumbnail_key, avatar_key
     FROM users
     WHERE id IN (
       SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
@@ -140,8 +156,9 @@ router.get("/friends/:username", async (req: Request, res: Response) => {
     [user],
   );
 
-  await setCachedJson(cacheKey, result.rows, FRIENDS_CACHE_TTL_SECONDS);
-  res.status(200).json(result.rows);
+  const mapped = result.rows.map(mapAvatar);
+  await setCachedJson(cacheKey, mapped, FRIENDS_CACHE_TTL_SECONDS);
+  res.status(200).json(mapped);
 });
 
 router.get("/alerts", async (req: Request, res: Response) => {
@@ -160,7 +177,7 @@ router.get("/alerts", async (req: Request, res: Response) => {
 
   const result = await pool.query(
     `
-    SELECT u.id, u.username, u.avatar_data
+    SELECT u.id, u.username, u.avatar_data, u.avatar_thumbnail_key, u.avatar_key
     FROM users u
     JOIN friendships f ON f.requester_id = u.id
     WHERE f.addressee_id = $1 AND f.status = 'pending'
@@ -168,8 +185,9 @@ router.get("/alerts", async (req: Request, res: Response) => {
     [user_id],
   );
 
-  await setCachedJson(cacheKey, result.rows, ALERTS_CACHE_TTL_SECONDS);
-  res.status(200).json(result.rows);
+  const mapped = result.rows.map(mapAvatar);
+  await setCachedJson(cacheKey, mapped, ALERTS_CACHE_TTL_SECONDS);
+  res.status(200).json(mapped);
 });
 
 router.get("/status/:username", async (req: Request, res: Response) => {

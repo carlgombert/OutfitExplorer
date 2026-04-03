@@ -69,7 +69,8 @@ async function run() {
 
   let itemsUpdated = 0;
   for (const row of items.rows) {
-    const imageKey = row.image_key || (await uploadIfPresent(`items/${row.id}/full`, row.image_data));
+    const imageKey =
+      row.image_key || (await uploadIfPresent(`items/${row.id}/full`, row.image_data));
     const thumbKey =
       row.thumbnail_key || (await uploadIfPresent(`items/${row.id}/thumb`, row.thumbnail_data));
 
@@ -89,7 +90,8 @@ async function run() {
 
   let usersUpdated = 0;
   for (const row of users.rows) {
-    const avatarKey = row.avatar_key || (await uploadIfPresent(`avatars/${row.id}/full`, row.avatar_data));
+    const avatarKey =
+      row.avatar_key || (await uploadIfPresent(`avatars/${row.id}/full`, row.avatar_data));
     const avatarThumbKey =
       row.avatar_thumbnail_key ||
       (await uploadIfPresent(`avatars/${row.id}/thumb`, row.avatar_thumbnail_data));
@@ -104,7 +106,9 @@ async function run() {
   }
 
   await pool.end();
-  console.log(`Backfill complete. clothing_items updated: ${itemsUpdated}, users updated: ${usersUpdated}`);
+  console.log(
+    `Backfill complete. clothing_items updated: ${itemsUpdated}, users updated: ${usersUpdated}`,
+  );
 }
 
 run().catch(async (e) => {
