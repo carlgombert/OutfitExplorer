@@ -16,7 +16,7 @@ Outfit Explorer also lets you connect with friends. Search for other users, send
 
 - **User authentication** — secure, stateless registration and login utilizing bcrypt password hashing and JWT tokens.
 
-- **Friend Management** — search for users, send and accept friend requests, and manage your friends list directly within the app.
+- **Friend Management** — search for users, send and accept friend requests, and manage your friends list easily within the app.
 
 - **API Response Caching** — integrated TanStack React Query to establish a global frontend cache layer, eliminating redundant API calls and delivering app navigation with minimal loading time.
 
@@ -36,7 +36,7 @@ Outfit Explorer also lets you connect with friends. Search for other users, send
 
 | Layer    | Stack                           |
 | -------- | ------------------------------- |
-| Frontend | React, TypeScript, Vite, Tailwind CSS, TensorFlow.js, TanStack Query, Socket.IO Client |
+| Frontend | React, TypeScript, Tailwind CSS, TensorFlow.js, TanStack Query |
 | Server   | Node.js, Express.js, TypeScript, Socket.IO |
 | Testing  | Vitest, Supertest              |
 | Database | PostgreSQL                      |
