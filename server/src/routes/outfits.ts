@@ -148,7 +148,7 @@ router.get("/friends", async (req: Request, res: Response) => {
        o.name,
        o.created_at,
        u.username,
-       u.avatar_data,
+       COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data,
        COALESCE(lc.likes_count, 0)::int AS likes_count,
        COALESCE(lm.liked_by_me, false) AS liked_by_me,
        COALESCE(cc.comments_count, 0)::int AS comments_count,
@@ -160,6 +160,7 @@ router.get("/friends", async (req: Request, res: Response) => {
              'name',       ci.name,
              'category',   ci.category,
              'image_data', COALESCE(ci.thumbnail_data, ci.image_data),
+             'thumbnail_url', '/api/items/' || ci.id || '/thumbnail',
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
@@ -198,7 +199,7 @@ router.get("/friends", async (req: Request, res: Response) => {
          '[]'::jsonb
        ) AS recent_comments
        FROM (
-         SELECT oc.id, oc.body, oc.created_at, uc.username, uc.avatar_data
+         SELECT oc.id, oc.body, oc.created_at, uc.username, COALESCE(uc.avatar_thumbnail_data, uc.avatar_data) AS avatar_data
          FROM outfit_comments oc
          JOIN users uc ON uc.id = oc.user_id
          WHERE oc.outfit_id = o.id
@@ -209,7 +210,7 @@ router.get("/friends", async (req: Request, res: Response) => {
      LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
      LEFT JOIN clothing_items ci ON ci.id = oi.clothing_item_id
      WHERE o.user_id IN (${friendsQuery})
-     GROUP BY o.id, u.username, u.avatar_data, lc.likes_count, lm.liked_by_me, cc.comments_count, rc.recent_comments
+     GROUP BY o.id, u.username, COALESCE(u.avatar_thumbnail_data, u.avatar_data), lc.likes_count, lm.liked_by_me, cc.comments_count, rc.recent_comments
      ORDER BY o.created_at DESC
      LIMIT $2 OFFSET $3`,
     [user_id, size, offset],
@@ -381,7 +382,7 @@ router.get("/comments/:id", async (req: Request, res: Response) => {
     oc.body,
     oc.created_at,
     u.username,
-    u.avatar_data
+    COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data
     FROM outfit_comments oc
     LEFT JOIN users u ON u.id = oc.user_id
     WHERE outfit_id = $1
@@ -418,7 +419,7 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
 
   const comment = result.rows[0];
 
-  const userResult = await pool.query(`SELECT username, avatar_data FROM users WHERE id = $1`, [
+  const userResult = await pool.query(`SELECT username, COALESCE(avatar_thumbnail_data, avatar_data) AS avatar_data FROM users WHERE id = $1`, [
     user_id,
   ]);
 

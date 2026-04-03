@@ -68,6 +68,7 @@ export interface UserProfile {
   email: string;
   bio?: string;
   avatar_data?: string;
+  avatar_thumbnail_data?: string;
   is_private: boolean;
   created_at: string;
 }

@@ -134,7 +134,9 @@ export async function fetchUserOutfits(userId: string): Promise<Outfit[]> {
   return res.json();
 }
 
-export async function createOutfitLike(id: string): Promise<{ liked: boolean }> {
+export async function createOutfitLike(
+  id: string,
+): Promise<{ liked: boolean }> {
   const res = await apiFetch(`${API_BASE}/outfits/like/${id}`, {
     method: "POST",
     headers: authHeaders(),
@@ -143,7 +145,9 @@ export async function createOutfitLike(id: string): Promise<{ liked: boolean }> 
   return res.json();
 }
 
-export async function fetchOutfitComments(id: string): Promise<OutfitComment[]> {
+export async function fetchOutfitComments(
+  id: string,
+): Promise<OutfitComment[]> {
   const res = await apiFetch(`${API_BASE}/outfits/comments/${id}`, {
     headers: authHeaders(),
   });
@@ -151,7 +155,10 @@ export async function fetchOutfitComments(id: string): Promise<OutfitComment[]> 
   return res.json();
 }
 
-export async function createOutfitComment(id: string, body: string): Promise<OutfitComment> {
+export async function createOutfitComment(
+  id: string,
+  body: string,
+): Promise<OutfitComment> {
   const res = await apiFetch(`${API_BASE}/outfits/comment/${id}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },

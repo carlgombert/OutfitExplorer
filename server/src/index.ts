@@ -97,6 +97,11 @@ server.listen(Number(PORT), async () => {
   try {
     await pool.query("SELECT 1");
     await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS thumbnail_data TEXT");
+    await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS image_key TEXT");
+    await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS thumbnail_key TEXT");
+    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_key TEXT");
+    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_thumbnail_data TEXT");
+    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_thumbnail_key TEXT");
     console.log("Connected to PostgreSQL");
   } catch (err) {
     console.error("Failed to connect to PostgreSQL:", err);

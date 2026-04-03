@@ -24,6 +24,21 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
   })
 }
 
+function createAvatarThumbnail(imageSrc: string, size = 96): Promise<string> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.src = imageSrc
+    image.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = size
+      canvas.height = size
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0, size, size)
+      resolve(canvas.toDataURL('image/jpeg', 0.72))
+    }
+  })
+}
+
 export default function EditProfile() {
   const navigate = useNavigate()
   const { logout, setUsername: setAuthUsername } = useAuth()
@@ -60,6 +75,7 @@ export default function EditProfile() {
   const [bio, setBio] = useState('')
   const [isPrivate, setIsPrivate] = useState(false)
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null)
+  const [avatarThumbSrc, setAvatarThumbSrc] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -70,6 +86,7 @@ export default function EditProfile() {
       setBio(profile.bio || '')
       setIsPrivate(profile.is_private)
       setAvatarSrc(profile.avatar_data || null)
+      setAvatarThumbSrc(profile.avatar_thumbnail_data || null)
     }
   }, [profile])
 
@@ -101,7 +118,9 @@ export default function EditProfile() {
   async function handleCropSave() {
     if (!cropSrc || !croppedArea) return
     const cropped = await getCroppedImg(cropSrc, croppedArea)
+    const thumb = await createAvatarThumbnail(cropped)
     setAvatarSrc(cropped)
+    setAvatarThumbSrc(thumb)
     setCropSrc(null)
   }
 
@@ -110,7 +129,8 @@ export default function EditProfile() {
       username,
       bio,
       is_private: isPrivate,
-      avatar_data: avatarSrc || undefined
+      avatar_data: avatarSrc || undefined,
+      avatar_thumbnail_data: avatarThumbSrc || undefined,
     })
   }
 

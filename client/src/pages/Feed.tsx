@@ -1,10 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import profilePic from "../assets/profile_picture.webp";
 import {
   createOutfitComment,
@@ -15,6 +11,14 @@ import {
 } from "../api/outfits";
 import { useAuth } from "../context/useAuth";
 import { qk } from "../util/queryKeys";
+
+function resolveImageSrc(pathOrDataUrl?: string) {
+  if (!pathOrDataUrl) return "";
+  if (!pathOrDataUrl.startsWith("/api/")) return pathOrDataUrl;
+  return import.meta.env.PROD
+    ? pathOrDataUrl
+    : `http://localhost:3000${pathOrDataUrl}`;
+}
 
 export default function Feed() {
   const queryClient = useQueryClient();
@@ -39,7 +43,10 @@ export default function Feed() {
     onMutate: async ({ outfit_id }) => {
       const key = qk.outfitFeed(page, perPage);
       await queryClient.cancelQueries({ queryKey: key });
-      const previousFeed = queryClient.getQueryData<{ data: FeedOutfit[]; meta: any }>(key);
+      const previousFeed = queryClient.getQueryData<{
+        data: FeedOutfit[];
+        meta: any;
+      }>(key);
 
       if (previousFeed && username) {
         queryClient.setQueryData<{ data: FeedOutfit[]; meta: any }>(key, {
@@ -47,8 +54,15 @@ export default function Feed() {
           data: previousFeed.data.map((outfit) => {
             if (outfit.id !== outfit_id) return outfit;
             const nextLiked = !outfit.liked_by_me;
-            const nextCount = Math.max(0, outfit.likes_count + (nextLiked ? 1 : -1));
-            return { ...outfit, liked_by_me: nextLiked, likes_count: nextCount };
+            const nextCount = Math.max(
+              0,
+              outfit.likes_count + (nextLiked ? 1 : -1),
+            );
+            return {
+              ...outfit,
+              liked_by_me: nextLiked,
+              likes_count: nextCount,
+            };
           }),
         });
       }
@@ -71,7 +85,10 @@ export default function Feed() {
     onMutate: async ({ outfit_id, body }) => {
       const key = qk.outfitFeed(page, perPage);
       await queryClient.cancelQueries({ queryKey: key });
-      const previousFeed = queryClient.getQueryData<{ data: FeedOutfit[]; meta: any }>(key);
+      const previousFeed = queryClient.getQueryData<{
+        data: FeedOutfit[];
+        meta: any;
+      }>(key);
       const optimisticComment: OutfitComment = {
         id: `optimistic-${Date.now()}`,
         body,
@@ -89,7 +106,10 @@ export default function Feed() {
               ? {
                   ...outfit,
                   comments_count: outfit.comments_count + 1,
-                  recent_comments: [...outfit.recent_comments, optimisticComment].slice(-3),
+                  recent_comments: [
+                    ...outfit.recent_comments,
+                    optimisticComment,
+                  ].slice(-3),
                 }
               : outfit,
           ),
@@ -145,7 +165,8 @@ export default function Feed() {
           <>
             {outfits.map((outfit) => {
               const outfitId = outfit.id;
-              const postComments: OutfitComment[] = outfit.recent_comments || [];
+              const postComments: OutfitComment[] =
+                outfit.recent_comments || [];
               const expanded = expandedComments[outfitId];
               const likedByCurrentUser = !!outfit.liked_by_me;
 
@@ -186,9 +207,13 @@ export default function Feed() {
                         className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
                       >
                         <img
-                          src={item.image_data}
+                          src={resolveImageSrc(
+                            item.thumbnail_url || item.image_data,
+                          )}
                           alt={item.name}
                           className="w-full h-full object-cover"
+                          loading="lazy"
+                          decoding="async"
                         />
                       </div>
                     ))}

@@ -3,11 +3,21 @@ import { createClient, type RedisClientType } from "redis";
 let redisClient: RedisClientType | null = null;
 let redisEnabled = false;
 
+// Set REDIS_DISABLED=true in .env to disable Redis caching while keeping code intact
+function isRedisDisabled() {
+  return process.env.REDIS_DISABLED === "true";
+}
+
 function isRedisConfigured() {
-  return !!process.env.REDIS_URL;
+  return !!process.env.REDIS_URL && !isRedisDisabled();
 }
 
 export async function initCache() {
+  if (isRedisDisabled()) {
+    console.log("Redis cache disabled via REDIS_DISABLED=true");
+    return;
+  }
+
   if (!isRedisConfigured()) {
     console.log("Redis cache disabled (REDIS_URL not set)");
     return;
@@ -17,7 +27,7 @@ export async function initCache() {
     const isTls = process.env.REDIS_URL?.startsWith("rediss://") || false;
     redisClient = createClient({
       url: process.env.REDIS_URL,
-      pingInterval: 30000
+      pingInterval: 30000,
     });
 
     redisClient.on("error", (err) => {

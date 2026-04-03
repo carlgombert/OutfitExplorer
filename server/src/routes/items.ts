@@ -4,6 +4,15 @@ import getUserId from "../util/userid";
 
 const router = Router();
 
+function parseDataUrl(value: string) {
+  const match = value.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  return {
+    contentType: match[1],
+    bytes: Buffer.from(match[2], "base64"),
+  };
+}
+
 router.post("/", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {
@@ -67,6 +76,53 @@ router.get("/", async (req: Request, res: Response) => {
     totalItems: count,
     totalPages: Math.ceil(count / size),
   });
+});
+
+router.get("/:id/thumbnail", async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const result = await pool.query(
+    "SELECT COALESCE(thumbnail_data, image_data) AS image_data FROM clothing_items WHERE id = $1",
+    [id],
+  );
+
+  if (result.rowCount === 0 || !result.rows[0]?.image_data) {
+    res.status(404).json({ error: "Image not found" });
+    return;
+  }
+
+  const parsed = parseDataUrl(result.rows[0].image_data as string);
+  if (!parsed) {
+    res.status(400).json({ error: "Invalid image format" });
+    return;
+  }
+
+  res.setHeader("Content-Type", parsed.contentType);
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  res.setHeader("ETag", `\"item-${id}-thumb-${parsed.bytes.length}\"`);
+  res.send(parsed.bytes);
+});
+
+router.get("/:id/image", async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const result = await pool.query("SELECT image_data FROM clothing_items WHERE id = $1", [id]);
+
+  if (result.rowCount === 0 || !result.rows[0]?.image_data) {
+    res.status(404).json({ error: "Image not found" });
+    return;
+  }
+
+  const parsed = parseDataUrl(result.rows[0].image_data as string);
+  if (!parsed) {
+    res.status(400).json({ error: "Invalid image format" });
+    return;
+  }
+
+  res.setHeader("Content-Type", parsed.contentType);
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  res.setHeader("ETag", `\"item-${id}-full-${parsed.bytes.length}\"`);
+  res.send(parsed.bytes);
 });
 
 router.delete("/:id", async (req: Request, res: Response) => {

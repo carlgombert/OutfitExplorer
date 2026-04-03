@@ -10,6 +10,8 @@ export interface ClothingItem {
   category: string
   image_data: string
   thumbnail_data?: string
+  thumbnail_url?: string
+  image_url?: string
   created_at: string
 }
 

@@ -99,7 +99,7 @@ router.post("/edit", async (req: Request, res: Response) => {
     return;
   }
 
-  const { username, bio, is_private, avatar_data } = req.body;
+  const { username, bio, is_private, avatar_data, avatar_thumbnail_data } = req.body;
 
   const updates: string[] = [];
   const values: any[] = [];
@@ -132,6 +132,11 @@ router.post("/edit", async (req: Request, res: Response) => {
   if (avatar_data !== undefined) {
     updates.push(`avatar_data = $${paramIdx++}`);
     values.push(avatar_data);
+  }
+
+  if (avatar_thumbnail_data !== undefined) {
+    updates.push(`avatar_thumbnail_data = $${paramIdx++}`);
+    values.push(avatar_thumbnail_data);
   }
 
   if (updates.length > 0) {
