@@ -1,5 +1,5 @@
 # Stage 1: Build backend
-FROM node:20-alpine AS server-build
+FROM node:20-slim AS server-build
 WORKDIR /app/server
 COPY server/package*.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ COPY server/ ./
 RUN npm run build
 
 # Stage 2: Build frontend
-FROM node:20-alpine AS client-build
+FROM node:20-slim AS client-build
 WORKDIR /app/client
 COPY client/package*.json ./
 RUN npm install --no-audit --no-fund
@@ -15,7 +15,7 @@ COPY client/ ./
 RUN npm run build
 
 # Stage 3: Final production image
-FROM node:20-alpine
+FROM node:20-slim
 WORKDIR /app
 ENV NODE_ENV=production
 

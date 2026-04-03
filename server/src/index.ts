@@ -11,7 +11,7 @@ import itemsRouter from "./routes/items";
 import outfitsRouter from "./routes/outfits";
 import friendshipRouter from "./routes/friendship";
 import messagesRouter from "./routes/messages";
-
+import { closeCache, initCache } from "./util/cache";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -93,15 +93,33 @@ app.use((req: Request, res: Response) => {
   });
 });
 
-
 server.listen(Number(PORT), async () => {
   try {
     await pool.query("SELECT 1");
+    await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS thumbnail_data TEXT");
     console.log("Connected to PostgreSQL");
   } catch (err) {
     console.error("Failed to connect to PostgreSQL:", err);
   }
+
+  await initCache();
   console.log(`Server listening on port ${PORT}`);
+});
+
+async function shutdown(signal: string) {
+  console.log(`Received ${signal}. Shutting down...`);
+  await closeCache();
+  server.close(() => {
+    process.exit(0);
+  });
+}
+
+process.on("SIGTERM", () => {
+  void shutdown("SIGTERM");
+});
+
+process.on("SIGINT", () => {
+  void shutdown("SIGINT");
 });
 
 export default app;

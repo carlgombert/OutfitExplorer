@@ -19,11 +19,13 @@ until docker compose exec db pg_isready -U postgres > /dev/null 2>&1; do
 done
 
 echo "Database is ready."
-echo "Server running at http://localhost:3000"
+echo "Redis cache is available at redis://localhost:6379"
+echo "Server running at http://localhost"
 echo ""
 echo "Useful commands:"
 echo "  docker compose logs -f server       # view unified logs"
 echo "  docker compose logs -f db           # view database logs"
+echo "  docker compose logs -f redis        # view redis logs"
 echo "  docker compose down                 # stop app"
 echo "  docker compose down -v              # stop and reset database"
 echo "  docker compose exec server sh       # enter server shell"

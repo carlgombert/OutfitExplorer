@@ -8,6 +8,10 @@ const router = Router();
 
 const JWT_SECRET = process.env.JWT_SECRET || "";
 
+function normalizeUsername(value: string) {
+  return value.trim().toLowerCase().replace(/\s+/g, "_");
+}
+
 router.post("/create", async (req: Request, res: Response) => {
   const { username, email, password } = req.body;
 
@@ -48,20 +52,30 @@ router.post("/create", async (req: Request, res: Response) => {
 });
 
 router.post("/login", async (req: Request, res: Response) => {
-  const { email, password } = req.body;
+  const { email, username, password } = req.body;
+  const rawIdentifier = (email || username || "").trim();
+  const identifier = rawIdentifier.includes("@")
+    ? rawIdentifier.toLowerCase()
+    : normalizeUsername(rawIdentifier);
 
-  if (!email || !password) {
-    res.status(400).json({ error: "Email and password are required" });
+  if (!identifier || !password) {
+    res.status(400).json({ error: "Email or username and password are required" });
     return;
   }
 
-  const existing = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
+  const existing = await pool.query(
+    "SELECT id FROM users WHERE LOWER(email) = LOWER($1) OR username = $1",
+    [identifier],
+  );
   if (existing.rows.length == 0) {
     res.status(409).json({ error: "User doesn't exist" });
     return;
   }
 
-  const result = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
+  const result = await pool.query(
+    "SELECT * FROM users WHERE LOWER(email) = LOWER($1) OR username = $1",
+    [identifier],
+  );
 
   const user = result.rows[0];
   const isMatch = await bcrypt.compare(password, user.password_hash);

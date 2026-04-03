@@ -1,8 +1,11 @@
 import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
+import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
 
 const router = Router();
+const FRIENDS_CACHE_TTL_SECONDS = 30;
+const ALERTS_CACHE_TTL_SECONDS = 10;
 
 router.post("/request/:username", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
@@ -26,6 +29,10 @@ router.post("/request/:username", async (req: Request, res: Response) => {
     "INSERT INTO friendships (requester_id, addressee_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING status",
     [user_id, addressee_id],
   );
+
+  await deleteCacheByPrefix(`friendship:alerts:${addressee_id}`);
+  await deleteCacheByPrefix(`friendship:status:${user_id}:`);
+  await deleteCacheByPrefix(`friendship:status:${addressee_id}:`);
 
   res.status(201).json(result.rows[0] || { status: "pending" });
 });
@@ -53,6 +60,15 @@ router.post("/accept/:username", async (req: Request, res: Response) => {
     [user_id, requester_id],
   );
 
+  await Promise.all([
+    deleteCacheByPrefix(`friendship:friends:${user_id}`),
+    deleteCacheByPrefix(`friendship:friends:${requester_id}`),
+    deleteCacheByPrefix(`friendship:alerts:${user_id}`),
+    deleteCacheByPrefix(`friendship:status:${user_id}:`),
+    deleteCacheByPrefix(`friendship:status:${requester_id}:`),
+    deleteCacheByPrefix("outfits:friends:"),
+  ]);
+
   res.status(201).json(result.rows[0]);
 });
 
@@ -60,6 +76,13 @@ router.get("/friends/me", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {
     res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const cacheKey = `friendship:friends:${user_id}`;
+  const cached = await getCachedJson<any[]>(cacheKey);
+  if (cached) {
+    res.status(200).json(cached);
     return;
   }
 
@@ -75,6 +98,8 @@ router.get("/friends/me", async (req: Request, res: Response) => {
     `,
     [user_id],
   );
+
+  await setCachedJson(cacheKey, result.rows, FRIENDS_CACHE_TTL_SECONDS);
   res.status(200).json(result.rows);
 });
 
@@ -86,6 +111,12 @@ router.get("/friends/:username", async (req: Request, res: Response) => {
   }
 
   const { username } = req.params;
+  const cacheKey = `friendship:friends:username:${username}`;
+  const cached = await getCachedJson<any[]>(cacheKey);
+  if (cached) {
+    res.status(200).json(cached);
+    return;
+  }
 
   const subject = await pool.query("SELECT id FROM users WHERE username = $1", [username]);
 
@@ -108,6 +139,8 @@ router.get("/friends/:username", async (req: Request, res: Response) => {
     `,
     [user],
   );
+
+  await setCachedJson(cacheKey, result.rows, FRIENDS_CACHE_TTL_SECONDS);
   res.status(200).json(result.rows);
 });
 
@@ -115,6 +148,13 @@ router.get("/alerts", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {
     res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const cacheKey = `friendship:alerts:${user_id}`;
+  const cached = await getCachedJson<any[]>(cacheKey);
+  if (cached) {
+    res.status(200).json(cached);
     return;
   }
 
@@ -127,6 +167,8 @@ router.get("/alerts", async (req: Request, res: Response) => {
     `,
     [user_id],
   );
+
+  await setCachedJson(cacheKey, result.rows, ALERTS_CACHE_TTL_SECONDS);
   res.status(200).json(result.rows);
 });
 
@@ -138,6 +180,13 @@ router.get("/status/:username", async (req: Request, res: Response) => {
   }
 
   const { username } = req.params;
+  const cacheKey = `friendship:status:${user_id}:${username}`;
+  const cached = await getCachedJson<{ status: string }>(cacheKey);
+  if (cached) {
+    res.json(cached);
+    return;
+  }
+
   const target = await pool.query("SELECT id FROM users WHERE username = $1", [username]);
   if (target.rows.length === 0) {
     res.status(404).json({ error: "User not found" });
@@ -152,17 +201,25 @@ router.get("/status/:username", async (req: Request, res: Response) => {
   );
 
   if (result.rows.length === 0) {
-    res.json({ status: "none" });
+    const noneStatus = { status: "none" };
+    await setCachedJson(cacheKey, noneStatus, ALERTS_CACHE_TTL_SECONDS);
+    res.json(noneStatus);
     return;
   }
 
   const friendship = result.rows[0];
   if (friendship.status === "accepted") {
-    res.json({ status: "accepted" });
+    const status = { status: "accepted" };
+    await setCachedJson(cacheKey, status, ALERTS_CACHE_TTL_SECONDS);
+    res.json(status);
   } else if (friendship.requester_id === user_id) {
-    res.json({ status: "pending_sent" });
+    const status = { status: "pending_sent" };
+    await setCachedJson(cacheKey, status, ALERTS_CACHE_TTL_SECONDS);
+    res.json(status);
   } else {
-    res.json({ status: "pending_received" });
+    const status = { status: "pending_received" };
+    await setCachedJson(cacheKey, status, ALERTS_CACHE_TTL_SECONDS);
+    res.json(status);
   }
 });
 
@@ -187,6 +244,16 @@ router.delete("/:username", async (req: Request, res: Response) => {
     "DELETE FROM friendships WHERE (requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1)",
     [user_id, target_id],
   );
+
+  await Promise.all([
+    deleteCacheByPrefix(`friendship:friends:${user_id}`),
+    deleteCacheByPrefix(`friendship:friends:${target_id}`),
+    deleteCacheByPrefix(`friendship:friends:username:${username}`),
+    deleteCacheByPrefix(`friendship:alerts:${user_id}`),
+    deleteCacheByPrefix(`friendship:status:${user_id}:`),
+    deleteCacheByPrefix(`friendship:status:${target_id}:`),
+    deleteCacheByPrefix("outfits:friends:"),
+  ]);
 
   res.status(204).send();
 });

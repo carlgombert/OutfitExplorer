@@ -23,4 +23,5 @@ docker build --platform linux/amd64 -t "$DOCKER_USER/$IMAGE_NAME:latest" -f serv
 echo "Pushing to Docker Hub..."
 docker push "$DOCKER_USER/$IMAGE_NAME:latest"
 
-echo "Done. Now go to EC2 and run ./deploy.sh"
+echo "Done. Redis is now included via docker-compose for deployments."
+echo "Now go to EC2 and run ./deploy.sh"

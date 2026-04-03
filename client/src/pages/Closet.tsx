@@ -26,6 +26,37 @@ function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
   })
 }
 
+function createThumbnail(imageSrc: string, size = 256): Promise<string> {
+  return new Promise((resolve) => {
+    const image = new Image()
+    image.src = imageSrc
+    image.onload = () => {
+      const canvas = document.createElement('canvas')
+      canvas.width = size
+      canvas.height = size
+      const ctx = canvas.getContext('2d')!
+
+      // Fill and crop to centered square thumbnail.
+      const srcAspect = image.width / image.height
+      let sx = 0
+      let sy = 0
+      let sw = image.width
+      let sh = image.height
+
+      if (srcAspect > 1) {
+        sw = image.height
+        sx = (image.width - sw) / 2
+      } else if (srcAspect < 1) {
+        sh = image.width
+        sy = (image.height - sh) / 2
+      }
+
+      ctx.drawImage(image, sx, sy, sw, sh, 0, 0, size, size)
+      resolve(canvas.toDataURL('image/jpeg', 0.72))
+    }
+  })
+}
+
 export default function Closet() {
   const queryClient = useQueryClient()
   const [saving, setSaving] = useState('')
@@ -118,7 +149,13 @@ export default function Closet() {
     if (!croppedSrc) return
     setSaving('Saving…')
     try {
-      await createItem(itemName.trim() || `Item ${items.length + 1}`, itemCategory, croppedSrc)
+      const thumbnail = await createThumbnail(croppedSrc)
+      await createItem(
+        itemName.trim() || `Item ${items.length + 1}`,
+        itemCategory,
+        croppedSrc,
+        thumbnail,
+      )
       queryClient.invalidateQueries({ queryKey: ['items'] })
       resetAddForm()
     } catch {

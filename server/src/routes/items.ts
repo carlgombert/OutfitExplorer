@@ -11,7 +11,7 @@ router.post("/", async (req: Request, res: Response) => {
     return;
   }
 
-  const { name, category, image } = req.body;
+  const { name, category, image, thumbnail } = req.body;
 
   if (!name || !category || !image) {
     res.status(400).json({ error: "name, category, and image are required" });
@@ -19,8 +19,8 @@ router.post("/", async (req: Request, res: Response) => {
   }
 
   const result = await pool.query(
-    "INSERT INTO clothing_items (user_id, name, category, image_data) VALUES ($1, $2, $3, $4) RETURNING id, name, category, image_data, created_at",
-    [user_id, name, category, image],
+    "INSERT INTO clothing_items (user_id, name, category, image_data, thumbnail_data) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, category, image_data, thumbnail_data, created_at",
+    [user_id, name, category, image, thumbnail || null],
   );
 
   res.status(201).json(result.rows[0]);

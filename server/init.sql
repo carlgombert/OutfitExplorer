@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS clothing_items (
     name        VARCHAR(100) NOT NULL,
     category    VARCHAR(50)  NOT NULL CHECK (category IN ('Tops','Bottoms','Shoes','Accessories')),
     image_data   TEXT         NOT NULL,
+    thumbnail_data TEXT,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 

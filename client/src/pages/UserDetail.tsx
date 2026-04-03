@@ -1,101 +1,129 @@
-import { useParams, Link } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { fetchUserByUsername } from '../api/auth'
-import { fetchUserOutfits } from '../api/outfits'
-import { 
-  fetchRelationshipStatus, 
-  sendFriendRequest, 
-  acceptFriendRequest, 
-  removeFriend 
-} from '../api/friendship'
-import { useAuth } from '../context/AuthContext'
-import profilePic from '../assets/profile_picture.webp'
+import { useParams, Link } from "react-router-dom";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fetchUserByUsername } from "../api/auth";
+import { fetchUserOutfits } from "../api/outfits";
+import {
+  fetchRelationshipStatus,
+  sendFriendRequest,
+  acceptFriendRequest,
+  removeFriend,
+} from "../api/friendship";
+import { useAuth } from "../context/AuthContext";
+import profilePic from "../assets/profile_picture.webp";
 
 export default function UserDetail() {
-  const { username } = useParams<{ username: string }>()
-  const { username: currentUsername } = useAuth()
-  const queryClient = useQueryClient()
+  const { username } = useParams<{ username: string }>();
+  const { username: currentUsername } = useAuth();
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const queryClient = useQueryClient();
+
+  async function copyInviteLink() {
+    if (!currentUsername) return;
+    const inviteLink = `${window.location.origin}/invite/${currentUsername}`;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteCopied(true);
+      window.setTimeout(() => setInviteCopied(false), 2000);
+    } catch {
+      window.prompt("Copy this invite link:", inviteLink);
+    }
+  }
 
   // Fetch target user profile
-  const { data: user, isLoading: userLoading, error: userError } = useQuery({
-    queryKey: ['user', username],
+  const {
+    data: user,
+    isLoading: userLoading,
+    error: userError,
+  } = useQuery({
+    queryKey: ["user", username],
     queryFn: () => fetchUserByUsername(username!),
-    enabled: !!username
-  })
+    enabled: !!username,
+  });
 
   // Fetch relationship status
   const { data: relStatus, isLoading: relLoading } = useQuery({
-    queryKey: ['relationship', username],
+    queryKey: ["relationship", username],
     queryFn: () => fetchRelationshipStatus(username!),
-    enabled: !!username && username !== currentUsername
-  })
+    enabled: !!username && username !== currentUsername,
+  });
 
   // Fetch target user's outfits
-  const isFriend = relStatus?.status === 'accepted'
-  const isOwnProfile = username === currentUsername
-  const canSeeOutfits = isOwnProfile || isFriend || (user && !user.is_private)
+  const isFriend = relStatus?.status === "accepted";
+  const isOwnProfile = username === currentUsername;
+  const canSeeOutfits = isOwnProfile || isFriend || (user && !user.is_private);
 
   const { data: outfits, isLoading: outfitsLoading } = useQuery({
-    queryKey: ['user-outfits', user?.id],
+    queryKey: ["user-outfits", user?.id],
     queryFn: () => fetchUserOutfits(user!.id),
-    enabled: !!user?.id && !!canSeeOutfits
-  })
+    enabled: !!user?.id && !!canSeeOutfits,
+  });
 
   const friendMutation = useMutation({
     mutationFn: async () => {
-      if (!username) return
-      const status = relStatus?.status || 'none'
-      if (status === 'none') return sendFriendRequest(username)
-      if (status === 'pending_received') return acceptFriendRequest(username)
-      if (status === 'accepted' || status === 'pending_sent') {
+      if (!username) return;
+      const status = relStatus?.status || "none";
+      if (status === "none") return sendFriendRequest(username);
+      if (status === "pending_received") return acceptFriendRequest(username);
+      if (status === "accepted" || status === "pending_sent") {
         if (confirm(`Stop being friends with ${username}?`)) {
-          return removeFriend(username)
+          return removeFriend(username);
         }
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['relationship', username] })
-      queryClient.invalidateQueries({ queryKey: ['friends'] })
-      queryClient.invalidateQueries({ queryKey: ['user-outfits', user?.id] })
-    }
-  })
+      queryClient.invalidateQueries({ queryKey: ["relationship", username] });
+      queryClient.invalidateQueries({ queryKey: ["friends"] });
+      queryClient.invalidateQueries({ queryKey: ["user-outfits", user?.id] });
+    },
+  });
 
   if (userLoading || (relLoading && username !== currentUsername)) {
-    return <div className="p-10 text-center text-xp-muted italic text-sm">Searching for user...</div>
+    return (
+      <div className="p-10 text-center text-xp-muted italic text-sm">
+        Searching for user...
+      </div>
+    );
   }
 
   if (userError || !user) {
     return (
       <div className="space-y-4 max-w-md mx-auto">
-        <Link to="/friends" className="btn-xp text-xs">&larr; Back</Link>
+        <Link to="/friends" className="btn-xp text-xs">
+          &larr; Back
+        </Link>
         <div className="xp-card p-6 text-center text-xp-muted text-sm border-red-200 bg-red-50 text-red-600">
           User "@ {username}" not found.
         </div>
       </div>
-    )
+    );
   }
 
   const getFriendButtonLabel = () => {
-    if (friendMutation.isPending) return 'Processing...'
-    const status = relStatus?.status || 'none'
+    if (friendMutation.isPending) return "Processing...";
+    const status = relStatus?.status || "none";
     switch (status) {
-      case 'accepted': return 'Remove Friend'
-      case 'pending_sent': return 'Request Sent'
-      case 'pending_received': return 'Accept Request'
-      default: return 'Add Friend'
+      case "accepted":
+        return "Remove Friend";
+      case "pending_sent":
+        return "Request Sent";
+      case "pending_received":
+        return "Accept Request";
+      default:
+        return "Add Friend";
     }
-  }
+  };
 
   const getFriendButtonClass = () => {
-    const status = relStatus?.status || 'none'
-    if (status === 'accepted' || status === 'pending_sent') return 'btn-xp w-full py-2'
-    return 'btn-xp-green w-full py-2'
-  }
+    const status = relStatus?.status || "none";
+    if (status === "accepted" || status === "pending_sent")
+      return "btn-xp w-full py-2";
+    return "btn-xp-green w-full py-2";
+  };
 
   return (
     <div className="max-w-6xl mx-auto pb-10 px-2 md:px-0">
       <div className="flex flex-col md:flex-row gap-6 items-start mt-2">
-
         {/* Sidebar: Profile Info */}
         <aside className="w-full md:w-72 shrink-0 space-y-4">
           <div className="xp-card p-5 flex flex-col items-center gap-4 text-center">
@@ -106,7 +134,10 @@ export default function UserDetail() {
                 className="w-28 h-28 md:w-32 md:h-32 rounded-full border-2 border-[#aca899] object-cover bg-white shadow-sm"
               />
               {user.is_private && (
-                <div className="absolute bottom-1 right-1 bg-xp-silver border border-[#aca899] p-1.5 rounded-full shadow-sm" title="Private Profile">
+                <div
+                  className="absolute bottom-1 right-1 bg-xp-silver border border-[#aca899] p-1.5 rounded-full shadow-sm"
+                  title="Private Profile"
+                >
                   🔒
                 </div>
               )}
@@ -147,20 +178,37 @@ export default function UserDetail() {
                 </Link>
               )}
               {isOwnProfile && (
-                <Link to="/edit_profile" className="btn-xp w-full py-2 text-center text-xs">
-                  Edit Profile
-                </Link>
+                <>
+                  <button
+                    onClick={copyInviteLink}
+                    className="btn-xp-green w-full py-2 text-center text-xs"
+                  >
+                    {inviteCopied
+                      ? "Invite Link Copied!"
+                      : "Create Invite Link"}
+                  </button>
+                  <Link
+                    to="/edit_profile"
+                    className="btn-xp w-full py-2 text-center text-xs"
+                  >
+                    Edit Profile
+                  </Link>
+                </>
               )}
             </div>
           </div>
 
           {/* Additional Sidebar Info */}
           <div className="xp-card p-4 hidden md:block">
-            <h3 className="text-xs font-bold uppercase text-xp-muted mb-3">User Stats</h3>
+            <h3 className="text-xs font-bold uppercase text-xp-muted mb-3">
+              User Stats
+            </h3>
             <div className="space-y-2">
               <div className="flex justify-between text-xs">
                 <span>Member since:</span>
-                <span className="font-bold">{new Date(user.created_at).toLocaleDateString()}</span>
+                <span className="font-bold">
+                  {new Date(user.created_at).toLocaleDateString()}
+                </span>
               </div>
               <div className="flex justify-between text-xs">
                 <span>Total Outfits:</span>
@@ -176,7 +224,9 @@ export default function UserDetail() {
             <div className="xp-card p-12 flex flex-col items-center justify-center text-center text-xp-muted border-dashed border-2">
               <div className="text-4xl mb-3">🔒</div>
               <p className="text-sm font-bold">This profile is private</p>
-              <p className="text-xs mt-1">Add them as a friend to see their outfit collection!</p>
+              <p className="text-xs mt-1">
+                Add them as a friend to see their outfit collection!
+              </p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -207,11 +257,17 @@ export default function UserDetail() {
                               key={i}
                               className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
                             >
-                              <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" />
+                              <img
+                                src={item.image_data}
+                                alt={item.name}
+                                className="w-full h-full object-cover"
+                              />
                             </div>
                           ))}
                           {/* Fill empty slots up to 4 */}
-                          {Array.from({ length: Math.max(0, 4 - outfit.items.length) }).map((_, i) => (
+                          {Array.from({
+                            length: Math.max(0, 4 - outfit.items.length),
+                          }).map((_, i) => (
                             <div
                               key={`empty-${i}`}
                               className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
@@ -222,7 +278,9 @@ export default function UserDetail() {
                         </div>
                         <h3 className="font-bold text-sm">{outfit.name}</h3>
                         <p className="text-[11px] text-xp-muted">
-                          {outfit.items.length} item{outfit.items.length !== 1 && 's'} · Created {new Date(outfit.created_at).toLocaleDateString()}
+                          {outfit.items.length} item
+                          {outfit.items.length !== 1 && "s"} · Created{" "}
+                          {new Date(outfit.created_at).toLocaleDateString()}
                         </p>
                       </div>
                     ))}
@@ -231,7 +289,9 @@ export default function UserDetail() {
               ) : (
                 <div className="xp-card p-12 text-center text-xp-muted italic text-sm border-dashed">
                   <p>No outfits shared yet.</p>
-                  <p className="text-xs mt-1">Check back later or follow this user!</p>
+                  <p className="text-xs mt-1">
+                    Check back later or follow this user!
+                  </p>
                 </div>
               )}
             </div>
@@ -239,5 +299,5 @@ export default function UserDetail() {
         </main>
       </div>
     </div>
-  )
+  );
 }

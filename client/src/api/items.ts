@@ -9,6 +9,7 @@ export interface ClothingItem {
   name: string
   category: string
   image_data: string
+  thumbnail_data?: string
   created_at: string
 }
 
@@ -42,11 +43,12 @@ export async function createItem(
   name: string,
   category: string,
   image: string, // base64 data URL
+  thumbnail?: string,
 ): Promise<ClothingItem> {
   const res = await apiFetch(`${API_BASE}/items`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify({ name, category, image }),
+    body: JSON.stringify({ name, category, image, thumbnail }),
   })
   if (!res.ok) throw new Error('Failed to create item')
   const json = await res.json()

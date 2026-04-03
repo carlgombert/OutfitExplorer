@@ -1,21 +1,24 @@
-import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import shirtIcon from '../assets/shirt.svg';
-import closetIcon from '../assets/closet.svg';
-import friendsIcon from '../assets/friends.svg';
-import profileIcon from '../assets/profile.svg';
-import settingsIcon from '../assets/settings.svg';
-import messageIcon from '../assets/message.svg';
-import logo from '../assets/logo.png';
+import { useState } from "react";
+import { NavLink, Outlet } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import closetIcon from "../assets/closet.svg";
+import friendsIcon from "../assets/friends.svg";
+import profileIcon from "../assets/profile.svg";
+import settingsIcon from "../assets/settings.svg";
+import messageIcon from "../assets/message.svg";
+import networkIcon from "../assets/network.svg";
+import helpIcon from "../assets/help.svg";
+import hangerIcon from "../assets/hanger.svg";
+import logo from "../assets/logo.png";
 
 export default function Layout() {
   const { username } = useAuth();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const links = [
-    { to: '/closet', label: '/closet', icon: shirtIcon },
-    { to: '/outfits', label: '/outfits', icon: closetIcon },
+    { to: "/closet", label: "/closet", icon: closetIcon },
+    { to: "/outfits", label: "/outfits", icon: hangerIcon },
+    { to: "/feed", label: "/feed", icon: networkIcon },
     /*
     Add in future updates
     { to: '/', label: '/home', icon: '🏠' },
@@ -24,11 +27,12 @@ export default function Layout() {
     { to: '/add-friends', label: '/add friends', icon: '➕' },
     { to: '/alerts', label: '/alerts', icon: '🔔' },
     */
-    { to: '/friends', label: '/friends', icon: friendsIcon },
-    { to: '/messages', label: '/messages', icon: messageIcon },
-    { to: '/user/' + (username || ''), label: '/profile', icon: profileIcon },
-    { to: '/edit_profile', label: '/settings', icon: settingsIcon },
-  ]
+    { to: "/friends", label: "/friends", icon: friendsIcon },
+    { to: "/messages", label: "/messages", icon: messageIcon },
+    { to: "/user/" + (username || ""), label: "/profile", icon: profileIcon },
+    { to: "/edit_profile", label: "/settings", icon: settingsIcon },
+    { to: "/help", label: "/help", icon: helpIcon },
+  ];
 
   return (
     <div className="min-h-[100dvh] flex flex-col p-2 md:p-4 gap-2">
@@ -49,7 +53,7 @@ export default function Layout() {
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  isActive ? 'xp-tab xp-tab-active' : 'xp-tab'
+                  isActive ? "xp-tab xp-tab-active" : "xp-tab"
                 }
               >
                 {label}
@@ -72,7 +76,7 @@ export default function Layout() {
             to={to}
             onClick={() => setMobileMenuOpen(false)}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${isActive ? 'bg-white/20' : ''}`
+              `flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${isActive ? "bg-white/20" : ""}`
             }
           >
             <img src={icon} alt="" className="w-5 h-5 brightness-0 invert" />
@@ -82,7 +86,7 @@ export default function Layout() {
         {/* More button */}
         <button
           onClick={() => setMobileMenuOpen((o) => !o)}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${mobileMenuOpen ? 'bg-white/20' : ''}`}
+          className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${mobileMenuOpen ? "bg-white/20" : ""}`}
         >
           <span className="text-base">☰</span>
           <span>More</span>
@@ -91,7 +95,10 @@ export default function Layout() {
 
       {/* ── Mobile "More" drawer ── */}
       {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 z-30" onClick={() => setMobileMenuOpen(false)}>
+        <div
+          className="md:hidden fixed inset-0 z-30"
+          onClick={() => setMobileMenuOpen(false)}
+        >
           <div
             className="xp-more-drawer absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
             onClick={(e) => e.stopPropagation()}
@@ -102,7 +109,7 @@ export default function Layout() {
                 to={to}
                 onClick={() => setMobileMenuOpen(false)}
                 className={({ isActive }) =>
-                  `flex flex-col items-center gap-1 py-2 rounded text-xs ${isActive ? 'xp-tab-active font-bold' : 'hover:bg-xp-silver'}`
+                  `flex flex-col items-center gap-1 py-2 rounded text-xs ${isActive ? "xp-tab-active font-bold" : "hover:bg-xp-silver"}`
                 }
               >
                 <img src={icon} alt="" className="w-5 h-5" />
@@ -116,11 +123,21 @@ export default function Layout() {
       {/* Desktop taskbar footer */}
       <div className="hidden md:flex xp-footer bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] text-white text-xs py-1.5 px-4 rounded-sm items-center justify-between">
         <span className="font-bold"></span>
-        <span>OutfitExplorer &middot; {new Date().getFullYear()}</span>
+        <span>
+          <a
+            href="https://www.linkedin.com/in/cgombert/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-extrabold hover:underline"
+          >
+            Carl Gombert
+          </a>{" "}
+          &middot; {new Date().getFullYear()}
+        </span>
       </div>
 
       {/* Spacer so page content isn't hidden behind mobile bottom nav */}
       <div className="md:hidden h-16 shrink-0" />
     </div>
-  )
+  );
 }

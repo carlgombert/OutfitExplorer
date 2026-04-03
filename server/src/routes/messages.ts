@@ -1,8 +1,10 @@
 import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
+import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
 
 const router = Router();
+const MESSAGE_CACHE_TTL_SECONDS = 5;
 
 // Get all conversations with messages for the current user
 router.get("/", async (req: Request, res: Response) => {
@@ -13,6 +15,13 @@ router.get("/", async (req: Request, res: Response) => {
   }
 
   try {
+    const cacheKey = `messages:conversations:${user_id}`;
+    const cached = await getCachedJson<any[]>(cacheKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
     // 1. Find all conversations for this user
     const convResult = await pool.query(
       `SELECT c.id AS conversation_id, u.username, u.avatar_data, MAX(m.sent_at) as last_activity
@@ -24,7 +33,7 @@ router.get("/", async (req: Request, res: Response) => {
        WHERE cp1.user_id = $1 AND cp2.user_id != $1
        GROUP BY c.id, u.username, u.avatar_data
        ORDER BY last_activity DESC NULLS LAST`,
-      [user_id]
+      [user_id],
     );
 
     const conversations = convResult.rows;
@@ -41,7 +50,7 @@ router.get("/", async (req: Request, res: Response) => {
        FROM messages m
        WHERE m.conversation_id = ANY($1)
        ORDER BY m.sent_at ASC`,
-      [conversationIds]
+      [conversationIds],
     );
 
     const messages = msgResult.rows;
@@ -68,6 +77,7 @@ router.get("/", async (req: Request, res: Response) => {
       };
     });
 
+    await setCachedJson(cacheKey, formattedConversations, MESSAGE_CACHE_TTL_SECONDS);
     res.json(formattedConversations);
   } catch (err) {
     console.error("Error fetching messages:", err);
@@ -93,10 +103,7 @@ router.post("/:username", async (req: Request, res: Response) => {
 
   try {
     // Check if target user exists
-    const targetResult = await pool.query(
-      "SELECT id FROM users WHERE username = $1",
-      [username]
-    );
+    const targetResult = await pool.query("SELECT id FROM users WHERE username = $1", [username]);
 
     if (targetResult.rows.length === 0) {
       res.status(404).json({ error: "User not found" });
@@ -105,18 +112,24 @@ router.post("/:username", async (req: Request, res: Response) => {
 
     const target_id = targetResult.rows[0].id;
 
-    // Verify friendship status
-    const friendCheck = await pool.query(
-      `SELECT status FROM friendships 
-       WHERE ((requester_id = $1 AND addressee_id = $2) 
-          OR (requester_id = $2 AND addressee_id = $1))
-       AND status = 'accepted'`,
-      [user_id, target_id]
-    );
+    // Get sender's username to check if they're admin
+    const senderResult = await pool.query("SELECT username FROM users WHERE id = $1", [user_id]);
+    const senderUsername = senderResult.rows[0]?.username;
 
-    if (friendCheck.rows.length === 0) {
-      res.status(403).json({ error: "You can only message confirmed friends" });
-      return;
+    // Allow messaging to/from admin without friendship requirement, otherwise verify friendship
+    if (username !== "admin" && senderUsername !== "admin") {
+      const friendCheck = await pool.query(
+        `SELECT status FROM friendships 
+         WHERE ((requester_id = $1 AND addressee_id = $2) 
+            OR (requester_id = $2 AND addressee_id = $1))
+         AND status = 'accepted'`,
+        [user_id, target_id],
+      );
+
+      if (friendCheck.rows.length === 0) {
+        res.status(403).json({ error: "You can only message confirmed friends" });
+        return;
+      }
     }
 
     // Find existing conversation
@@ -125,7 +138,7 @@ router.post("/:username", async (req: Request, res: Response) => {
        FROM conversation_participants cp1
        JOIN conversation_participants cp2 ON cp1.conversation_id = cp2.conversation_id
        WHERE cp1.user_id = $1 AND cp2.user_id = $2`,
-      [user_id, target_id]
+      [user_id, target_id],
     );
 
     let conversation_id;
@@ -135,14 +148,12 @@ router.post("/:username", async (req: Request, res: Response) => {
     } else {
       // Create new conversation
       await pool.query("BEGIN");
-      const newConv = await pool.query(
-        "INSERT INTO conversations DEFAULT VALUES RETURNING id"
-      );
+      const newConv = await pool.query("INSERT INTO conversations DEFAULT VALUES RETURNING id");
       conversation_id = newConv.rows[0].id;
 
       await pool.query(
         "INSERT INTO conversation_participants (conversation_id, user_id) VALUES ($1, $2), ($1, $3)",
-        [conversation_id, user_id, target_id]
+        [conversation_id, user_id, target_id],
       );
       await pool.query("COMMIT");
     }
@@ -152,7 +163,7 @@ router.post("/:username", async (req: Request, res: Response) => {
       `INSERT INTO messages (conversation_id, sender_id, body)
        VALUES ($1, $2, $3)
        RETURNING id, body AS text, sent_at`,
-      [conversation_id, user_id, text]
+      [conversation_id, user_id, text],
     );
 
     const m = newMessage.rows[0];
@@ -161,9 +172,9 @@ router.post("/:username", async (req: Request, res: Response) => {
     const messagePayload = {
       id: m.id,
       conversation_id,
-      from: "them", 
+      from: "them",
       text: m.text,
-      time: m.sent_at, 
+      time: m.sent_at,
     };
 
     const io = req.app.get("io");
@@ -173,9 +184,15 @@ router.post("/:username", async (req: Request, res: Response) => {
     if (recipientSocketId) {
       io.to(recipientSocketId).emit("new_message", {
         ...messagePayload,
-        username: (await pool.query("SELECT username FROM users WHERE id = $1", [user_id])).rows[0].username,
+        username: (await pool.query("SELECT username FROM users WHERE id = $1", [user_id])).rows[0]
+          .username,
       });
     }
+
+    await Promise.all([
+      deleteCacheByPrefix(`messages:conversations:${user_id}`),
+      deleteCacheByPrefix(`messages:conversations:${target_id}`),
+    ]);
 
     res.status(201).json({
       id: m.id,
