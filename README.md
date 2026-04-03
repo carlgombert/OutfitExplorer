@@ -28,6 +28,8 @@ Outfit Explorer also lets you connect with friends. Search for other users, send
 
 - **Real-time Messaging** — integrated Socket.IO with JWT authentication to provide instant, real-time messaging between friends.
 
+- **Server-side Redis Cache** — integrated Redis for hot API responses (feed, friendship, and messaging lookups) with automatic invalidation on writes.
+
 - **Automated Testing** — comprehensive unit and integration test suite using Vitest and Supertest
 
 ## Technologies Used
@@ -38,7 +40,7 @@ Outfit Explorer also lets you connect with friends. Search for other users, send
 | Server   | Node.js, Express.js, TypeScript, Socket.IO |
 | Testing  | Vitest, Supertest              |
 | Database | PostgreSQL                      |
-| Infra    | AWS EC2, Docker, Cloudflare         |
+| Infra    | AWS EC2, Docker, Cloudflare, Redis  |
 
 ```mermaid
 graph TD
@@ -71,10 +73,10 @@ graph TD
 ### 1. Local Development
 
 
-**A. Start the Database**
+**A. Start Infrastructure (Postgres + Redis)**
 From the `server/` directory:
 ```bash
-docker compose up -d db
+docker compose up -d db redis
 ```
 
 **B. Start the Backend**
