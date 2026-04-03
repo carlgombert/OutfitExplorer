@@ -8,5 +8,6 @@ services:
     profiles: ["disabled"]
 
   server:
+    network_mode: "host"
     depends_on: []
     # AWS services are accessed via environment variables, not docker depends_on
