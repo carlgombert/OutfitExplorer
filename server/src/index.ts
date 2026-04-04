@@ -53,7 +53,6 @@ io.on("connection", (socket) => {
 app.set("io", io);
 app.set("userSockets", userSockets);
 
-// Allow requests from the Vite dev server
 app.use(
   cors({
     origin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
@@ -64,23 +63,19 @@ app.use(
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
 
-// API Routes
 app.use("/api/users", usersRouter);
 app.use("/api/items", itemsRouter);
 app.use("/api/outfits", outfitsRouter);
 app.use("/api/friendship", friendshipRouter);
 app.use("/api/messages", messagesRouter);
 
-// Serve static files from the React app (if built)
 const clientPath = path.join(__dirname, "../../client/dist");
 app.use(express.static(clientPath));
 
-// Health check and root ping
 app.get("/api/ping", (_req: Request, res: Response) => {
   res.json({ message: "API is online" });
 });
 
-// React Catch-all
 app.use((req: Request, res: Response) => {
   if (req.path.startsWith("/api")) {
     res.status(404).json({ error: "API endpoint not found" });

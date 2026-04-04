@@ -11,6 +11,7 @@ export interface Outfit {
   items: ClothingItem[];
   username?: string;
   avatar_data?: string;
+  avatar_thumbnail_key?: string;
   created_at: string;
   updated_at: string;
 }
@@ -25,6 +26,7 @@ export interface OutfitComment {
   body: string;
   username: string;
   avatar_data?: string;
+  avatar_thumbnail_key?: string;
   created_at: string;
 }
 

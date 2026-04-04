@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS outfits (
 );
 
 CREATE INDEX IF NOT EXISTS idx_outfits_user ON outfits(user_id);
+CREATE INDEX IF NOT EXISTS idx_outfits_user_created ON outfits(user_id, created_at DESC);
 
 -- ── Outfit -> Clothing Item (many-to-many) ─────────────────────
 CREATE TABLE IF NOT EXISTS outfit_items (
@@ -43,6 +44,8 @@ CREATE TABLE IF NOT EXISTS outfit_items (
     position            SMALLINT NOT NULL DEFAULT 0,   -- display order within outfit
     PRIMARY KEY (outfit_id, clothing_item_id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_outfit_items_outfit ON outfit_items(outfit_id);
 
 -- ── Calendar (outfit planned per date) ────────────────────────
 CREATE TABLE IF NOT EXISTS calendar_entries (

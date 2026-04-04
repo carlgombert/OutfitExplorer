@@ -21,7 +21,10 @@ describe("Items Routes", () => {
       const itemData = { name: "Red Shirt", category: "Tops", image: "base64-data" };
       vi.mocked(getUserId).mockReturnValue("user-123");
       vi.mocked(pool.query).mockResolvedValueOnce({
-        rows: [{ id: "item-1", ...itemData, user_id: "user-123", created_at: new Date() }],
+        rows: [{ id: "item-1" }],
+      } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rows: [{ id: "item-1", ...itemData, image_data: "base64-data", user_id: "user-123", created_at: new Date() }],
       } as any);
 
       const response = await request(app)
@@ -58,8 +61,8 @@ describe("Items Routes", () => {
     it("should return items with pagination info", async () => {
       vi.mocked(getUserId).mockReturnValue("user-123");
       vi.mocked(pool.query)
-        .mockResolvedValueOnce({ rows: [{ count: "25" }] } as any) // count query
-        .mockResolvedValueOnce({ rows: [{ id: "1", name: "Shirt" }, { id: "2", name: "Pants" }] } as any); // items query
+        .mockResolvedValueOnce({ rows: [{ count: "25" }] } as any)
+        .mockResolvedValueOnce({ rows: [{ id: "1", name: "Shirt" }, { id: "2", name: "Pants" }] } as any);
 
       const response = await request(app)
         .get("/api/items")
@@ -83,7 +86,7 @@ describe("Items Routes", () => {
       expect(response.status).toBe(200);
       expect(pool.query).toHaveBeenCalledWith(
         expect.stringContaining("AND category = $2 AND name ILIKE $3"),
-        expect.arrayContaining(["user-123", "Tops", "%Blue%"])
+        expect.arrayContaining(["user-123", "Tops", "%Blue%"]) 
       );
     });
   });
@@ -100,7 +103,7 @@ describe("Items Routes", () => {
       expect(response.status).toBe(204);
       expect(pool.query).toHaveBeenCalledWith(
         "DELETE FROM clothing_items WHERE id = $1 AND user_id = $2",
-        ["item-1", "user-123"]
+        ["item-1", "user-123"],
       );
     });
   });

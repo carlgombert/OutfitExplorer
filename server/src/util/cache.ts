@@ -3,7 +3,6 @@ import { createClient, type RedisClientType } from "redis";
 let redisClient: RedisClientType | null = null;
 let redisEnabled = false;
 
-// Set REDIS_DISABLED=true in .env to disable Redis caching while keeping code intact
 function isRedisDisabled() {
   return process.env.REDIS_DISABLED === "true";
 }

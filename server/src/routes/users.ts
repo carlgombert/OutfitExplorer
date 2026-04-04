@@ -3,6 +3,8 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import pool from "../db";
 import getUserId from "../util/userid";
+import { uploadBase64ToS3 } from "../util/s3";
+import { applyAvatarUrl } from "../util/mapping";
 
 const router = Router();
 
@@ -141,14 +143,49 @@ router.post("/edit", async (req: Request, res: Response) => {
 
   if (updates.length > 0) {
     values.push(user_id);
-    const query = `UPDATE users SET ${updates.join(", ")}, updated_at = NOW() WHERE id = $${paramIdx++} RETURNING *`;
-    const result = await pool.query(query, values);
-    const user = result.rows[0];
+    const query = `UPDATE users SET ${updates.join(", ")}, updated_at = NOW() WHERE id = $${paramIdx++} RETURNING id`;
+    const updateResult = await pool.query(query, values);
+
+    try {
+      let avatarKey: string | null = null;
+      let avatarThumbKey: string | null = null;
+
+      if (avatar_data) {
+        avatarKey = await uploadBase64ToS3(`avatars/${user_id}/full`, avatar_data);
+      }
+      if (avatar_thumbnail_data) {
+        avatarThumbKey = await uploadBase64ToS3(`avatars/${user_id}/thumb`, avatar_thumbnail_data);
+      }
+
+      if (avatarKey || avatarThumbKey) {
+        const keyUpdates: string[] = [];
+        const keyValues: any[] = [];
+        let kIdx = 1;
+        if (avatarKey) {
+          keyUpdates.push(`avatar_key = $${kIdx++}`);
+          keyValues.push(avatarKey);
+        }
+        if (avatarThumbKey) {
+          keyUpdates.push(`avatar_thumbnail_key = $${kIdx++}`);
+          keyValues.push(avatarThumbKey);
+        }
+        keyValues.push(user_id);
+        await pool.query(
+          `UPDATE users SET ${keyUpdates.join(", ")} WHERE id = $${kIdx}`,
+          keyValues,
+        );
+      }
+    } catch (e) {
+      console.error("S3 Avatar Upload failed:", e);
+    }
+
+    const finalResult = await pool.query("SELECT * FROM users WHERE id = $1", [user_id]);
+    const user = applyAvatarUrl(finalResult.rows[0]);
     delete user.password_hash;
     res.status(200).json(user);
   } else {
     const result = await pool.query("SELECT * FROM users WHERE id = $1", [user_id]);
-    const user = result.rows[0];
+    const user = applyAvatarUrl(result.rows[0]);
     delete user.password_hash;
     res.status(200).json(user);
   }
@@ -167,7 +204,7 @@ router.get("/me", async (req: Request, res: Response) => {
     return;
   }
 
-  const user = result.rows[0];
+  const user = applyAvatarUrl(result.rows[0]);
   delete user.password_hash;
 
   res.status(200).json(user);
@@ -177,7 +214,7 @@ router.get("/:id", async (req: Request, res: Response) => {
   const { id } = req.params;
 
   const result = await pool.query(
-    "SELECT id, username, bio, avatar_data, is_private, created_at FROM users WHERE id = $1",
+    "SELECT id, username, bio, avatar_data, avatar_thumbnail_key, avatar_key, is_private, created_at FROM users WHERE id = $1",
     [id],
   );
 
@@ -186,7 +223,7 @@ router.get("/:id", async (req: Request, res: Response) => {
     return;
   }
 
-  const user = result.rows[0];
+  const user = applyAvatarUrl(result.rows[0]);
   res.status(200).json(user);
 });
 
@@ -194,7 +231,7 @@ router.get("/username/:username", async (req: Request, res: Response) => {
   const { username } = req.params;
 
   const result = await pool.query(
-    "SELECT id, username, bio, avatar_data, is_private, created_at FROM users WHERE username = $1",
+    "SELECT id, username, bio, avatar_data, avatar_thumbnail_key, avatar_key, is_private, created_at FROM users WHERE username = $1",
     [username],
   );
 
@@ -203,7 +240,7 @@ router.get("/username/:username", async (req: Request, res: Response) => {
     return;
   }
 
-  const user = result.rows[0];
+  const user = applyAvatarUrl(result.rows[0]);
   res.status(200).json(user);
 });
 
@@ -229,12 +266,14 @@ router.get("/", async (req: Request, res: Response) => {
   const count = parseInt(countResult.rows[0].count);
 
   const items = await pool.query(
-    `SELECT id, username, avatar_data, bio, is_private ${baseQuery} ORDER BY username ASC LIMIT $${params.length + 1}`,
+    `SELECT id, username, avatar_data, avatar_thumbnail_key, avatar_key, bio, is_private ${baseQuery} ORDER BY username ASC LIMIT $${params.length + 1}`,
     [...params, size],
   );
 
+  const mappedUsers = items.rows.map((user: any) => applyAvatarUrl(user));
+
   res.json({
-    data: items.rows,
+    data: mappedUsers,
     size,
     totalItems: count,
   });

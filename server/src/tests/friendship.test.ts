@@ -26,8 +26,8 @@ describe("Friendship Integration", () => {
 
   describe("POST /api/friendship/request/:username", () => {
     it("should send a friend request", async () => {
-      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: targetUserId }] } as any); // Select target user
-      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ status: "pending" }] } as any); // Insert friendship
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: targetUserId }] } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ status: "pending" }] } as any);
 
       const response = await request(app).post(`/api/friendship/request/${targetUsername}`);
 
@@ -38,8 +38,8 @@ describe("Friendship Integration", () => {
 
   describe("POST /api/friendship/accept/:username", () => {
     it("should accept a friend request", async () => {
-      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: targetUserId }] } as any); // Select requester user
-      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ status: "accepted" }] } as any); // Update friendship
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: targetUserId }] } as any);
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ status: "accepted" }] } as any);
 
       const response = await request(app).post(`/api/friendship/accept/${targetUsername}`);
 
@@ -50,7 +50,7 @@ describe("Friendship Integration", () => {
 
   describe("GET /api/friendship/status/:username", () => {
     it("should return the friendship status", async () => {
-      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: targetUserId }] } as any); // Select target user
+      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ id: targetUserId }] } as any);
       vi.mocked(pool.query).mockResolvedValueOnce({
         rows: [{ requester_id: currentUserId, addressee_id: targetUserId, status: "pending" }],
       } as any);
@@ -64,10 +64,17 @@ describe("Friendship Integration", () => {
 
   describe("GET /api/outfits/friends", () => {
     it("should return a feed of outfits from friends", async () => {
-      vi.mocked(pool.query).mockResolvedValueOnce({ rows: [{ count: "1" }] } as any); // Count query
       vi.mocked(pool.query).mockResolvedValueOnce({
-        rows: [{ id: "outfit-1", name: "Cool Outfit", username: "target-user", items: [] }],
-      } as any); // Paginated query
+        rows: [
+          {
+            id: "outfit-1",
+            name: "Cool Outfit",
+            username: "target-user",
+            total_count: "1",
+            items: [],
+          },
+        ],
+      } as any);
 
       const response = await request(app).get("/api/outfits/friends");
 

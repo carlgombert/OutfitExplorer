@@ -1,4 +1,5 @@
 # [outfitexplorer.com](http://outfitexplorer.com/)
+
 A full-stack web app to save, organize, and share outfits from your wardrobe.
 Started Mar 4, 2025.
 
@@ -8,45 +9,45 @@ Started Mar 4, 2025.
 
 ## About the Project
 
-Outfit Explorer lets you catalog your clothing items, build outfits by combining pieces into slots, and keep everything organized in one place. Upload photos of your clothes, tag them by category, and mix and match them into saved outfits.
+Outfit Explorer is a full-stack wardrobe app for organizing clothing items, building outfits, and sharing them with friends. Upload photos of your clothes, tag them by category, and mix and match pieces into saved outfits.
 
-Outfit Explorer also lets you connect with friends. Search for other users, send and accept friend requests, send messages, and build your own social network within the app. Easily view your friends' profiles and share outfit ideas.
+The app also includes social features like friend requests, messaging, a feed of shared outfits, and profile pages so you can keep track of what your friends are wearing.
 
 ## Features
 
-- **User authentication** — secure, stateless registration and login utilizing bcrypt password hashing and JWT tokens.
+- **User authentication** - secure registration and login with bcrypt password hashing and JWT tokens.
 
-- **Friend Management** — search for users, send and accept friend requests, and manage your friends list easily within the app.
+- **Wardrobe and outfit management** - upload clothing photos, categorize items, and build outfits from saved pieces.
 
-- **API Response Caching** — integrated TanStack React Query to establish a global frontend cache layer, eliminating redundant API calls and delivering app navigation with minimal loading time.
+- **Social features** - search for users, send and accept friend requests, message friends, and browse a shared outfit feed.
 
-- **Intelligent Image Classification** — integrated TensorFlow with the MobileNet model to automatically suggest item categories (Tops, Bottoms, Shoes, Accessories) based on user-uploaded images.
+- **Image assistance** - automatically suggest clothing categories from uploaded images using TensorFlow and MobileNet.
 
-- **Scalable Clothing Management** — dynamic image uploading with interactive canvas cropping and compression, allowing users to efficiently organize and categorize clothing data.
+- **Frontend caching** - TanStack React Query reduces redundant API calls and keeps navigation fast.
 
-- **RESTful API** — Express.js server with TypeScript, modular routing, and parameterized SQL queries.
+- **RESTful API** - Express.js server with TypeScript, modular routing, and parameterized SQL queries.
 
-- **Real-time Messaging** — integrated Socket.IO with JWT authentication to provide instant, real-time messaging between friends.
+- **Real-time messaging** - Socket.IO with JWT authentication provides instant chat between friends.
 
-- **Server-side Redis Cache** — integrated Redis for hot API responses (feed, friendship, and messaging lookups) with automatic invalidation on writes.
+- **Server-side caching** - Redis is used for hot API responses with automatic invalidation on writes.
 
-- **Automated Testing** — comprehensive unit and integration test suite using Vitest and Supertest
+- **Automated testing** - comprehensive unit and integration coverage with Vitest and Supertest.
 
 ## Technologies Used
 
-| Layer    | Stack                           |
-| -------- | ------------------------------- |
-| Frontend | React, TypeScript, Tailwind CSS, TensorFlow.js, TanStack Query |
-| Server   | Node.js, Express.js, TypeScript, Socket.IO |
-| Testing  | Vitest, Supertest              |
-| Database | PostgreSQL                      |
-| Infra    | AWS EC2, Docker, Cloudflare, Redis  |
+| Layer    | Stack                                             |
+| -------- | ------------------------------------------------- |
+| Frontend | React, TypeScript, Tailwind CSS, TensorFlow.js    |
+| Server   | Node.js, Express.js, TypeScript, Socket.IO        |
+| Testing  | Vitest, Supertest                                 |
+| Database | PostgreSQL, Redis                                 |
+| Infra    | AWS EC2, RDS, S3, Elasticache, Docker, Cloudflare |
 
 ```mermaid
 graph TD
     User([User Device]) -->|HTTPS| Cloudflare[Cloudflare DNS/Proxy]
     Cloudflare --> EC2[AWS EC2 Instance]
-    
+
     subgraph Browser [User Browser]
         Frontend[React Frontend App]
     end
@@ -60,7 +61,7 @@ graph TD
     EC2 -->|Serve| Frontend
     Frontend <-->|REST API| Backend
     Frontend <==>|Real-time| Socket
-    
+
     Backend <-->|SQL| DB
     Socket -->|Store Messages| DB
     Backend --- Socket
@@ -72,48 +73,55 @@ graph TD
 
 ### 1. Local Development
 
-
-**A. Start Infrastructure (Postgres + Redis)**
+**A. Start Infrastructure**
 From the `server/` directory:
+
 ```bash
 docker compose up -d db redis
 ```
 
 **B. Start the Backend**
 From the `server/` directory:
+
 ```bash
 npm install
 npm run dev
 ```
+
 Server runs at `http://localhost:3000/api`
 
 **C. Start the Frontend**
 From the `client/` directory:
+
 ```bash
 npm install
 npm run dev
 ```
+
 Frontend runs at `http://localhost:5173` with Vite HMR.
 
 ---
 
 ### 2. Production / EC2 Deployment
-Build the frontend and Docker image locally, push to a registry, and pull on the server to avoid builds on EC2.
+
+Build the frontend and Docker image locally, push the image to your registry, and deploy it on EC2.
 
 **A. On your local machine:**
+
 ```bash
 ./build-local.sh
 ```
+
 Compiles frontend assets and builds a `linux/amd64` Docker image.
 
 **B. On your EC2 Instance:**
+
 ```bash
 git pull
 ./deploy.sh
 ```
-Pulls the latest image and restarts the app on Port 80.
 
----
+Pulls the latest code and restarts the app on Port 80.
 
 ### Testing
 

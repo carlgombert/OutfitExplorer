@@ -1,7 +1,8 @@
 import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
-import { buildS3ObjectUrl } from "../util/s3";
+import { buildS3ObjectUrl, uploadBase64ToS3 } from "../util/s3";
+import { applyItemUrls } from "../util/mapping";
 
 const router = Router();
 
@@ -28,12 +29,31 @@ router.post("/", async (req: Request, res: Response) => {
     return;
   }
 
-  const result = await pool.query(
-    "INSERT INTO clothing_items (user_id, name, category, image_data, thumbnail_data) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, category, image_data, thumbnail_data, created_at",
+  const insertResult = await pool.query(
+    "INSERT INTO clothing_items (user_id, name, category, image_data, thumbnail_data) VALUES ($1, $2, $3, $4, $5) RETURNING id",
     [user_id, name, category, image, thumbnail || null],
   );
+  const itemId = insertResult.rows[0].id as string;
 
-  res.status(201).json(result.rows[0]);
+  let imageKey: string | null = null;
+  let thumbnailKey: string | null = null;
+  try {
+    imageKey = await uploadBase64ToS3(`items/${itemId}/full`, image);
+    if (thumbnail) {
+      thumbnailKey = await uploadBase64ToS3(`items/${itemId}/thumb`, thumbnail);
+    }
+    if (imageKey || thumbnailKey) {
+      await pool.query(
+        "UPDATE clothing_items SET image_key = $1, thumbnail_key = $2 WHERE id = $3",
+        [imageKey, thumbnailKey, itemId],
+      );
+    }
+  } catch {}
+
+  const finalResult = await pool.query("SELECT * FROM clothing_items WHERE id = $1", [itemId]);
+  const finalItem = applyItemUrls(finalResult.rows[0]);
+
+  res.status(201).json(finalItem);
 });
 
 router.get("/", async (req: Request, res: Response) => {
@@ -70,8 +90,10 @@ router.get("/", async (req: Request, res: Response) => {
     [...params, size, offset],
   );
 
+  const mappedItems = items.rows.map((item: any) => applyItemUrls(item));
+
   res.json({
-    data: items.rows,
+    data: mappedItems,
     page,
     size,
     totalItems: count,
@@ -113,7 +135,10 @@ router.get("/:id/thumbnail", async (req: Request, res: Response) => {
 router.get("/:id/image", async (req: Request, res: Response) => {
   const { id } = req.params;
 
-  const result = await pool.query("SELECT image_key, image_data FROM clothing_items WHERE id = $1", [id]);
+  const result = await pool.query(
+    "SELECT image_key, image_data FROM clothing_items WHERE id = $1",
+    [id],
+  );
 
   if (result.rowCount === 0 || !result.rows[0]?.image_data) {
     res.status(404).json({ error: "Image not found" });

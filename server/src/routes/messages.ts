@@ -2,12 +2,11 @@ import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
-import { buildS3ObjectUrl } from "../util/s3";
+import { applyAvatarUrl } from "../util/mapping";
 
 const router = Router();
 const MESSAGE_CACHE_TTL_SECONDS = 5;
 
-// Get all conversations with messages for the current user
 router.get("/", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {
@@ -23,7 +22,6 @@ router.get("/", async (req: Request, res: Response) => {
       return;
     }
 
-    // 1. Find all conversations for this user
     const convResult = await pool.query(
       `SELECT c.id AS conversation_id, u.username, u.avatar_data, u.avatar_thumbnail_key, u.avatar_key, MAX(m.sent_at) as last_activity
        FROM conversation_participants cp1
@@ -45,7 +43,6 @@ router.get("/", async (req: Request, res: Response) => {
 
     const conversationIds = conversations.map((c) => c.conversation_id);
 
-    // 2. Fetch all messages for these conversations
     const msgResult = await pool.query(
       `SELECT m.id, m.conversation_id, m.sender_id, m.body AS text, m.sent_at
        FROM messages m
@@ -56,29 +53,24 @@ router.get("/", async (req: Request, res: Response) => {
 
     const messages = msgResult.rows;
 
-    // 3. Group messages by conversation
     const formattedConversations = conversations.map((conv) => {
       const convMessages = messages
         .filter((m) => m.conversation_id === conv.conversation_id)
         .map((m) => {
-          const sent = new Date(m.sent_at);
           return {
             id: m.id,
             from: m.sender_id === user_id ? "me" : "them",
             text: m.text,
-            time: m.sent_at, // Send raw timestamp for client to format
+            time: m.sent_at,
           };
         });
 
+      const mappedConv = applyAvatarUrl({ ...conv });
+
       return {
         id: conv.conversation_id,
-        username: conv.username,
-        avatar_data:
-          buildS3ObjectUrl(
-            (conv.avatar_thumbnail_key as string | null | undefined) ||
-              (conv.avatar_key as string | null | undefined),
-          ) ||
-          conv.avatar_data,
+        username: mappedConv.username,
+        avatar_data: mappedConv.avatar_data,
         messages: convMessages,
       };
     });
@@ -91,7 +83,6 @@ router.get("/", async (req: Request, res: Response) => {
   }
 });
 
-// Send a message to a username
 router.post("/:username", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {
@@ -108,7 +99,6 @@ router.post("/:username", async (req: Request, res: Response) => {
   }
 
   try {
-    // Check if target user exists
     const targetResult = await pool.query("SELECT id FROM users WHERE username = $1", [username]);
 
     if (targetResult.rows.length === 0) {
@@ -118,11 +108,9 @@ router.post("/:username", async (req: Request, res: Response) => {
 
     const target_id = targetResult.rows[0].id;
 
-    // Get sender's username to check if they're admin
     const senderResult = await pool.query("SELECT username FROM users WHERE id = $1", [user_id]);
     const senderUsername = senderResult.rows[0]?.username;
 
-    // Allow messaging to/from admin without friendship requirement, otherwise verify friendship
     if (username !== "admin" && senderUsername !== "admin") {
       const friendCheck = await pool.query(
         `SELECT status FROM friendships 
@@ -138,7 +126,6 @@ router.post("/:username", async (req: Request, res: Response) => {
       }
     }
 
-    // Find existing conversation
     const existingConv = await pool.query(
       `SELECT cp1.conversation_id
        FROM conversation_participants cp1
@@ -152,7 +139,6 @@ router.post("/:username", async (req: Request, res: Response) => {
     if (existingConv.rows.length > 0) {
       conversation_id = existingConv.rows[0].conversation_id;
     } else {
-      // Create new conversation
       await pool.query("BEGIN");
       const newConv = await pool.query("INSERT INTO conversations DEFAULT VALUES RETURNING id");
       conversation_id = newConv.rows[0].id;
@@ -164,7 +150,6 @@ router.post("/:username", async (req: Request, res: Response) => {
       await pool.query("COMMIT");
     }
 
-    // Insert message
     const newMessage = await pool.query(
       `INSERT INTO messages (conversation_id, sender_id, body)
        VALUES ($1, $2, $3)

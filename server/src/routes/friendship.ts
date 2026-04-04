@@ -2,25 +2,11 @@ import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
-import { buildS3ObjectUrl } from "../util/s3";
+import { applyAvatarUrl } from "../util/mapping";
 
 const router = Router();
 const FRIENDS_CACHE_TTL_SECONDS = 30;
 const ALERTS_CACHE_TTL_SECONDS = 10;
-
-function mapAvatar(row: Record<string, any>) {
-  const mapped = { ...row };
-  const key =
-    (mapped.avatar_thumbnail_key as string | null | undefined) ||
-    (mapped.avatar_key as string | null | undefined);
-  const url = buildS3ObjectUrl(key);
-  if (url) {
-    mapped.avatar_data = url;
-  }
-  delete mapped.avatar_thumbnail_key;
-  delete mapped.avatar_key;
-  return mapped;
-}
 
 router.post("/request/:username", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
@@ -114,7 +100,7 @@ router.get("/friends/me", async (req: Request, res: Response) => {
     [user_id],
   );
 
-  const mapped = result.rows.map(mapAvatar);
+  const mapped = result.rows.map((row: any) => applyAvatarUrl(row));
   await setCachedJson(cacheKey, mapped, FRIENDS_CACHE_TTL_SECONDS);
   res.status(200).json(mapped);
 });
@@ -156,7 +142,7 @@ router.get("/friends/:username", async (req: Request, res: Response) => {
     [user],
   );
 
-  const mapped = result.rows.map(mapAvatar);
+  const mapped = result.rows.map((row: any) => applyAvatarUrl(row));
   await setCachedJson(cacheKey, mapped, FRIENDS_CACHE_TTL_SECONDS);
   res.status(200).json(mapped);
 });
@@ -185,7 +171,7 @@ router.get("/alerts", async (req: Request, res: Response) => {
     [user_id],
   );
 
-  const mapped = result.rows.map(mapAvatar);
+  const mapped = result.rows.map((row: any) => applyAvatarUrl(row));
   await setCachedJson(cacheKey, mapped, ALERTS_CACHE_TTL_SECONDS);
   res.status(200).json(mapped);
 });
