@@ -45,26 +45,31 @@ The app also includes social features like friend requests, messaging, a feed of
 
 ```mermaid
 graph TD
-    User([User Device]) -->|HTTPS| Cloudflare[Cloudflare DNS/Proxy]
+    User([User Device]) --> Browser[Browser]
+    Browser -->|HTTPS| Cloudflare[Cloudflare DNS/Proxy]
     Cloudflare --> EC2[AWS EC2 Instance]
 
-    subgraph Browser [User Browser]
-        Frontend[React Frontend App]
-    end
-
-    subgraph ServerEnvironment [Application Environment]
+    subgraph App [Application on EC2]
+        Frontend[React Frontend]
         Backend[Express.js API]
-        Socket[Socket.IO Engine]
-        DB[(PostgreSQL Database)]
+        Socket[Socket.IO]
     end
 
-    EC2 -->|Serve| Frontend
+    subgraph Data [Managed Services]
+        Postgres[(PostgreSQL / RDS)]
+        Redis[(Redis / ElastiCache)]
+        S3[(S3 Media Storage)]
+    end
+
+    EC2 --> Frontend
     Frontend <-->|REST API| Backend
     Frontend <==>|Real-time| Socket
 
-    Backend <-->|SQL| DB
-    Socket -->|Store Messages| DB
-    Backend --- Socket
+    Backend <-->|SQL| Postgres
+    Backend <-->|Cache| Redis
+    Socket <-->|Messages| Postgres
+    Backend -->|Media upload and lookup| S3
+    Frontend -->|Cacheable image URLs| S3
 ```
 
 ## Development & Deployment
