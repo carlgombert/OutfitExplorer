@@ -24,6 +24,7 @@ export function applyItemUrls(record: JsonRow): JsonRow {
     record.thumbnail_url = thumbUrl;
   } else if (imageUrl) {
     record.image_data = imageUrl;
+    record.thumbnail_url = imageUrl;
   }
 
   if (imageUrl) {

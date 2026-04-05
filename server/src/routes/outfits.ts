@@ -2,7 +2,6 @@ import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
-import { buildS3ObjectUrl } from "../util/s3";
 import { applyAvatarUrl, applyItemUrls } from "../util/mapping";
 
 const router = Router();
@@ -88,9 +87,7 @@ router.get("/", async (req: Request, res: Response) => {
               'id',            ci.id,
               'name',          ci.name,
               'category',      ci.category,
-              'image_data',    CASE WHEN ci.thumbnail_key IS NOT NULL OR ci.image_key IS NOT NULL
-                                   THEN NULL
-                                   ELSE COALESCE(ci.thumbnail_data, ci.image_data) END,
+              'image_data',    COALESCE(ci.thumbnail_data, ci.image_data),
               'thumbnail_key', ci.thumbnail_key,
               'image_key',     ci.image_key,
               'position',      oi.position
@@ -165,7 +162,7 @@ router.get("/friends", async (req: Request, res: Response) => {
        o.created_at,
        o.total_count,
        u.username,
-       CASE WHEN u.avatar_thumbnail_key IS NOT NULL OR u.avatar_key IS NOT NULL THEN NULL ELSE COALESCE(u.avatar_thumbnail_data, u.avatar_data) END AS avatar_data,
+      COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data,
        u.avatar_thumbnail_key,
        u.avatar_key,
        COALESCE(lc.likes_count, 0)::int AS likes_count,
@@ -208,8 +205,7 @@ router.get("/friends", async (req: Request, res: Response) => {
        ) AS recent_comments
        FROM (
          SELECT oc.id, oc.body, oc.created_at, uc.username,
-                CASE WHEN uc.avatar_thumbnail_key IS NOT NULL OR uc.avatar_key IS NOT NULL THEN NULL
-                     ELSE COALESCE(uc.avatar_thumbnail_data, uc.avatar_data) END AS avatar_data,
+           COALESCE(uc.avatar_thumbnail_data, uc.avatar_data) AS avatar_data,
                 uc.avatar_thumbnail_key, uc.avatar_key
          FROM outfit_comments oc
          JOIN users uc ON uc.id = oc.user_id
@@ -225,9 +221,7 @@ router.get("/friends", async (req: Request, res: Response) => {
              'id',            ci.id,
              'name',          ci.name,
              'category',      ci.category,
-             'image_data',    CASE WHEN ci.thumbnail_key IS NOT NULL OR ci.image_key IS NOT NULL
-                                   THEN NULL
-                                   ELSE COALESCE(ci.thumbnail_data, ci.image_data) END,
+             'image_data',    COALESCE(ci.thumbnail_data, ci.image_data),
              'thumbnail_key', ci.thumbnail_key,
              'image_key',     ci.image_key,
              'position',      oi.position

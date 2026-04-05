@@ -105,7 +105,7 @@ router.get("/:id/thumbnail", async (req: Request, res: Response) => {
   const { id } = req.params;
 
   const result = await pool.query(
-    "SELECT thumbnail_key, COALESCE(thumbnail_data, image_data) AS image_data FROM clothing_items WHERE id = $1",
+    "SELECT thumbnail_key, image_key, COALESCE(thumbnail_data, image_data) AS image_data FROM clothing_items WHERE id = $1",
     [id],
   );
 
@@ -114,7 +114,9 @@ router.get("/:id/thumbnail", async (req: Request, res: Response) => {
     return;
   }
 
-  const s3Url = buildS3ObjectUrl(result.rows[0].thumbnail_key as string | null | undefined);
+  const s3Url =
+    buildS3ObjectUrl(result.rows[0].thumbnail_key as string | null | undefined) ||
+    buildS3ObjectUrl(result.rows[0].image_key as string | null | undefined);
   if (s3Url) {
     res.redirect(302, s3Url);
     return;

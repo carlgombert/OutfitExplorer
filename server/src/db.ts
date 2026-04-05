@@ -25,9 +25,10 @@ const database = (process.env.DB_NAME as string).trim();
 const useSsl = process.env.DB_SSL
   ? process.env.DB_SSL.toLowerCase() === "true"
   : host.includes("rds.amazonaws.com");
+const connectTimeoutMs = Number(process.env.DB_CONNECT_TIMEOUT_MS || 10000);
 
 console.log(
-  `DB config resolved: host=${host} port=${port} user=${user} db=${database} ssl=${useSsl} passwordLength=${password.length}`,
+  `DB config resolved: host=${host} port=${port} user=${user} db=${database} ssl=${useSsl} passwordLength=${password.length} connectTimeoutMs=${connectTimeoutMs}`,
 );
 
 const pool = new Pool({
@@ -37,8 +38,16 @@ const pool = new Pool({
   password,
   database,
   ssl: useSsl ? { rejectUnauthorized: false } : false,
+  connectionTimeoutMillis: connectTimeoutMs,
+  keepAlive: true,
 });
 
-console.log(`Connecting to database: ${pool.options.database} on ${pool.options.host}:${pool.options.port} as ${pool.options.user}`);
+console.log(
+  `Connecting to database: ${pool.options.database} on ${pool.options.host}:${pool.options.port} as ${pool.options.user}`,
+);
+
+pool.on("error", (err) => {
+  console.error("Unexpected PostgreSQL pool error:", err);
+});
 
 export default pool;

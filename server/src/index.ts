@@ -2,6 +2,8 @@ import "dotenv/config";
 import path from "path";
 import express, { Request, Response } from "express";
 import http from "http";
+import net from "net";
+import { lookup } from "dns/promises";
 import { Server as SocketIOServer } from "socket.io";
 import cors from "cors";
 import pool from "./db";
@@ -88,23 +90,89 @@ app.use((req: Request, res: Response) => {
   });
 });
 
-server.listen(Number(PORT), async () => {
+async function runStartupMigrations() {
+  await pool.query("SELECT 1");
+  await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS thumbnail_data TEXT");
+  await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS image_key TEXT");
+  await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS thumbnail_key TEXT");
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_key TEXT");
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_thumbnail_data TEXT");
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_thumbnail_key TEXT");
+}
+
+async function runDatabaseNetworkPreflight() {
+  const host = process.env.DB_HOST;
+  const port = Number(process.env.DB_PORT || 5432);
+  const timeoutMs = Number(process.env.DB_NETWORK_CHECK_TIMEOUT_MS || 5000);
+
+  if (!host) {
+    throw new Error("DB_HOST is not set");
+  }
+
+  const dnsResult = await lookup(host);
+  console.log(`Database DNS resolved: ${host} -> ${dnsResult.address}`);
+
+  await new Promise<void>((resolve, reject) => {
+    const socket = new net.Socket();
+
+    const cleanup = () => {
+      socket.removeAllListeners();
+      socket.destroy();
+    };
+
+    socket.setTimeout(timeoutMs);
+
+    socket.once("connect", () => {
+      cleanup();
+      resolve();
+    });
+
+    socket.once("timeout", () => {
+      cleanup();
+      reject(new Error(`TCP connect timeout to ${host}:${port} after ${timeoutMs}ms`));
+    });
+
+    socket.once("error", (err) => {
+      cleanup();
+      reject(new Error(`TCP connect failed to ${host}:${port}: ${(err as Error).message}`));
+    });
+
+    socket.connect(port, host);
+  });
+
+  console.log(`Database TCP connectivity check passed: ${host}:${port}`);
+}
+
+async function runStartupMigrationsWithTimeout() {
+  const startupTimeoutMs = Number(process.env.DB_STARTUP_TIMEOUT_MS || 15000);
+  await Promise.race([
+    runStartupMigrations(),
+    new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error(`Database startup check timed out after ${startupTimeoutMs}ms`));
+      }, startupTimeoutMs);
+    }),
+  ]);
+}
+
+async function startServer() {
   try {
-    await pool.query("SELECT 1");
-    await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS thumbnail_data TEXT");
-    await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS image_key TEXT");
-    await pool.query("ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS thumbnail_key TEXT");
-    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_key TEXT");
-    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_thumbnail_data TEXT");
-    await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_thumbnail_key TEXT");
+    await runDatabaseNetworkPreflight();
+    await runStartupMigrationsWithTimeout();
     console.log("Connected to PostgreSQL");
   } catch (err) {
     console.error("Failed to connect to PostgreSQL:", err);
+    process.exit(1);
   }
 
   await initCache();
-  console.log(`Server listening on port ${PORT}`);
-});
+
+  server.listen(Number(PORT), () => {
+    console.log(`Server listening on port ${PORT}`);
+  });
+}
+
+void startServer();
 
 async function shutdown(signal: string) {
   console.log(`Received ${signal}. Shutting down...`);

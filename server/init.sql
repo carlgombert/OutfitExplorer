@@ -5,7 +5,10 @@ CREATE TABLE IF NOT EXISTS users (
     username        VARCHAR(50)  NOT NULL UNIQUE,
     password_hash   TEXT         NOT NULL,
     bio             TEXT,
-    avatar_data      TEXT,
+    avatar_data     TEXT,
+    avatar_key      TEXT,
+    avatar_thumbnail_data TEXT,
+    avatar_thumbnail_key  TEXT,
     is_private      BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW()
@@ -18,7 +21,9 @@ CREATE TABLE IF NOT EXISTS clothing_items (
     name        VARCHAR(100) NOT NULL,
     category    VARCHAR(50)  NOT NULL CHECK (category IN ('Tops','Bottoms','Shoes','Accessories')),
     image_data   TEXT         NOT NULL,
+    image_key    TEXT,
     thumbnail_data TEXT,
+    thumbnail_key TEXT,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
