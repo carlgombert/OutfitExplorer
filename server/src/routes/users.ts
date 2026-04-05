@@ -3,7 +3,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import pool from "../db";
 import getUserId from "../util/userid";
-import { uploadBase64ToS3 } from "../util/s3";
+import { getS3Object, uploadBase64ToS3 } from "../util/s3";
 import { applyAvatarUrl } from "../util/mapping";
 
 const router = Router();
@@ -12,6 +12,15 @@ const JWT_SECRET = process.env.JWT_SECRET || "";
 
 function normalizeUsername(value: string) {
   return value.trim().toLowerCase().replace(/\s+/g, "_");
+}
+
+function parseDataUrl(value: string) {
+  const match = value.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  return {
+    contentType: match[1],
+    bytes: Buffer.from(match[2], "base64"),
+  };
 }
 
 router.post("/create", async (req: Request, res: Response) => {
@@ -208,6 +217,60 @@ router.get("/me", async (req: Request, res: Response) => {
   delete user.password_hash;
 
   res.status(200).json(user);
+});
+
+router.get("/:id/avatar", async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const result = await pool.query(
+    "SELECT avatar_thumbnail_key, avatar_key, COALESCE(avatar_thumbnail_data, avatar_data) AS avatar_data FROM users WHERE id = $1",
+    [id],
+  );
+
+  if (result.rowCount === 0) {
+    res.status(404).json({ error: "Avatar not found" });
+    return;
+  }
+
+  const thumbKey = result.rows[0].avatar_thumbnail_key as string | null;
+  const fullKey = result.rows[0].avatar_key as string | null;
+
+  if (thumbKey) {
+    const s3Object = await getS3Object(thumbKey);
+    if (s3Object) {
+      res.setHeader("Content-Type", s3Object.contentType);
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.send(s3Object.body);
+      return;
+    }
+  }
+
+  if (fullKey) {
+    const s3Object = await getS3Object(fullKey);
+    if (s3Object) {
+      res.setHeader("Content-Type", s3Object.contentType);
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.send(s3Object.body);
+      return;
+    }
+  }
+
+  const dataUrl = result.rows[0].avatar_data as string | null;
+  if (!dataUrl) {
+    res.status(404).json({ error: "Avatar not found" });
+    return;
+  }
+
+  const parsed = parseDataUrl(dataUrl);
+  if (!parsed) {
+    res.status(400).json({ error: "Invalid avatar format" });
+    return;
+  }
+
+  res.setHeader("Content-Type", parsed.contentType);
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  res.setHeader("ETag", `\"user-${id}-avatar-${parsed.bytes.length}\"`);
+  res.send(parsed.bytes);
 });
 
 router.get("/:id", async (req: Request, res: Response) => {

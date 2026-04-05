@@ -1,13 +1,18 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
 import profilePic from "../assets/profile_picture.webp";
 import {
   createOutfitComment,
   createOutfitLike,
   fetchFriendsOutfits,
-  type FeedOutfit,
   type OutfitComment,
+  type PaginatedFeedOutfits,
 } from "../api/outfits";
 import { useAuth } from "../context/useAuth";
 import { qk } from "../util/queryKeys";
@@ -24,46 +29,80 @@ export default function Feed() {
   const queryClient = useQueryClient();
   const { username } = useAuth();
 
-  const [page] = useState(1);
-  const perPage = 10;
+  const perPage = 3;
+  const feedKey = qk.outfitFeedInfinite(perPage);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const { data: outfitsData, isLoading: loadingOutfits } = useQuery({
-    queryKey: qk.outfitFeed(page, perPage),
-    queryFn: () => fetchFriendsOutfits(page, perPage),
+  const {
+    data: outfitsData,
+    isLoading: loadingOutfits,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    queryKey: feedKey,
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => fetchFriendsOutfits(pageParam, perPage),
+    getNextPageParam: (lastPage) => {
+      if (lastPage.meta.page >= lastPage.meta.totalPages) return undefined;
+      return lastPage.meta.page + 1;
+    },
     staleTime: 10 * 1000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
 
-  const outfits = outfitsData?.data || [];
+  const outfits = useMemo(
+    () => outfitsData?.pages.flatMap((page) => page.data) || [],
+    [outfitsData],
+  );
+
+  useEffect(() => {
+    const node = loadMoreRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry.isIntersecting && hasNextPage && !isFetchingNextPage) {
+          void fetchNextPage();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
 
   const createLikeMutation = useMutation({
     mutationFn: ({ outfit_id }: { outfit_id: string }) =>
       createOutfitLike(outfit_id),
     onMutate: async ({ outfit_id }) => {
-      const key = qk.outfitFeed(page, perPage);
+      const key = feedKey;
       await queryClient.cancelQueries({ queryKey: key });
-      const previousFeed = queryClient.getQueryData<{
-        data: FeedOutfit[];
-        meta: any;
-      }>(key);
+      const previousFeed =
+        queryClient.getQueryData<InfiniteData<PaginatedFeedOutfits>>(key);
 
       if (previousFeed && username) {
-        queryClient.setQueryData<{ data: FeedOutfit[]; meta: any }>(key, {
+        queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(key, {
           ...previousFeed,
-          data: previousFeed.data.map((outfit) => {
-            if (outfit.id !== outfit_id) return outfit;
-            const nextLiked = !outfit.liked_by_me;
-            const nextCount = Math.max(
-              0,
-              outfit.likes_count + (nextLiked ? 1 : -1),
-            );
-            return {
-              ...outfit,
-              liked_by_me: nextLiked,
-              likes_count: nextCount,
-            };
-          }),
+          pages: previousFeed.pages.map((page) => ({
+            ...page,
+            data: page.data.map((outfit) => {
+              if (outfit.id !== outfit_id) return outfit;
+              const nextLiked = !outfit.liked_by_me;
+              const nextCount = Math.max(
+                0,
+                outfit.likes_count + (nextLiked ? 1 : -1),
+              );
+              return {
+                ...outfit,
+                liked_by_me: nextLiked,
+                likes_count: nextCount,
+              };
+            }),
+          })),
         });
       }
 
@@ -75,7 +114,7 @@ export default function Feed() {
       }
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: qk.outfitFeed(page, perPage) });
+      queryClient.invalidateQueries({ queryKey: feedKey });
     },
   });
 
@@ -83,12 +122,10 @@ export default function Feed() {
     mutationFn: ({ outfit_id, body }: { outfit_id: string; body: string }) =>
       createOutfitComment(outfit_id, body),
     onMutate: async ({ outfit_id, body }) => {
-      const key = qk.outfitFeed(page, perPage);
+      const key = feedKey;
       await queryClient.cancelQueries({ queryKey: key });
-      const previousFeed = queryClient.getQueryData<{
-        data: FeedOutfit[];
-        meta: any;
-      }>(key);
+      const previousFeed =
+        queryClient.getQueryData<InfiniteData<PaginatedFeedOutfits>>(key);
       const optimisticComment: OutfitComment = {
         id: `optimistic-${Date.now()}`,
         body,
@@ -99,20 +136,23 @@ export default function Feed() {
       setDrafts((prev) => ({ ...prev, [outfit_id]: "" }));
 
       if (previousFeed) {
-        queryClient.setQueryData<{ data: FeedOutfit[]; meta: any }>(key, {
+        queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(key, {
           ...previousFeed,
-          data: previousFeed.data.map((outfit) =>
-            outfit.id === outfit_id
-              ? {
-                  ...outfit,
-                  comments_count: outfit.comments_count + 1,
-                  recent_comments: [
-                    ...outfit.recent_comments,
-                    optimisticComment,
-                  ].slice(-3),
-                }
-              : outfit,
-          ),
+          pages: previousFeed.pages.map((page) => ({
+            ...page,
+            data: page.data.map((outfit) =>
+              outfit.id === outfit_id
+                ? {
+                    ...outfit,
+                    comments_count: outfit.comments_count + 1,
+                    recent_comments: [
+                      ...outfit.recent_comments,
+                      optimisticComment,
+                    ].slice(-3),
+                  }
+                : outfit,
+            ),
+          })),
         });
       }
 
@@ -128,7 +168,7 @@ export default function Feed() {
       setDrafts((prev) => ({ ...prev, [variables.outfit_id]: "" }));
     },
     onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: qk.outfitFeed(page, perPage) });
+      queryClient.invalidateQueries({ queryKey: feedKey });
     },
   });
 
@@ -182,10 +222,17 @@ export default function Feed() {
                     >
                       <img
                         src={
-                          outfit.avatar_data ? outfit.avatar_data : profilePic
+                          outfit.avatar_data
+                            ? resolveImageSrc(outfit.avatar_data)
+                            : profilePic
                         }
                         alt={outfit.username}
                         className="w-8 h-8 rounded-full border border-[#aca899] object-cover"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (target.src !== profilePic)
+                            target.src = profilePic;
+                        }}
                       />
                     </Link>
                     <Link
@@ -282,9 +329,18 @@ export default function Feed() {
                       {postComments.map((c) => (
                         <div key={c.id} className="flex gap-2 items-start">
                           <img
-                            src={c.avatar_data || profilePic}
+                            src={
+                              c.avatar_data
+                                ? resolveImageSrc(c.avatar_data)
+                                : profilePic
+                            }
                             alt={c.username}
                             className="w-5 h-5 rounded-full border border-[#aca899] object-cover shrink-0 mt-0.5"
+                            onError={(e) => {
+                              const target = e.currentTarget;
+                              if (target.src !== profilePic)
+                                target.src = profilePic;
+                            }}
                           />
                           <p className="text-xs">
                             <Link
@@ -330,6 +386,17 @@ export default function Feed() {
                 </div>
               );
             })}
+          </>
+        )}
+
+        {outfits.length > 0 && (
+          <>
+            <div ref={loadMoreRef} className="h-1" />
+            {isFetchingNextPage && (
+              <div className="xp-card p-4 text-center text-xp-muted">
+                <p className="text-xs">Loading more outfits...</p>
+              </div>
+            )}
           </>
         )}
       </div>

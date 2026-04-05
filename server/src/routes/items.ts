@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
-import { buildS3ObjectUrl, uploadBase64ToS3 } from "../util/s3";
+import { buildS3ObjectUrl, uploadBase64ToS3, getS3Object } from "../util/s3";
 import { applyItemUrls } from "../util/mapping";
 
 const router = Router();
@@ -109,19 +109,36 @@ router.get("/:id/thumbnail", async (req: Request, res: Response) => {
     [id],
   );
 
-  if (result.rowCount === 0 || !result.rows[0]?.image_data) {
+  if (result.rowCount === 0) {
     res.status(404).json({ error: "Image not found" });
     return;
   }
 
-  const s3Url =
-    buildS3ObjectUrl(result.rows[0].thumbnail_key as string | null | undefined) ||
-    buildS3ObjectUrl(result.rows[0].image_key as string | null | undefined);
-  if (s3Url) {
-    res.redirect(302, s3Url);
-    return;
+  const thumbnailKey = result.rows[0].thumbnail_key as string | null;
+  const imageKey = result.rows[0].image_key as string | null;
+
+  // Try to fetch from S3
+  if (thumbnailKey) {
+    const s3Object = await getS3Object(thumbnailKey);
+    if (s3Object) {
+      res.setHeader("Content-Type", s3Object.contentType);
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.send(s3Object.body);
+      return;
+    }
   }
 
+  if (imageKey) {
+    const s3Object = await getS3Object(imageKey);
+    if (s3Object) {
+      res.setHeader("Content-Type", s3Object.contentType);
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.send(s3Object.body);
+      return;
+    }
+  }
+
+  // Fall back to database
   const parsed = parseDataUrl(result.rows[0].image_data as string);
   if (!parsed) {
     res.status(400).json({ error: "Invalid image format" });
@@ -142,15 +159,22 @@ router.get("/:id/image", async (req: Request, res: Response) => {
     [id],
   );
 
-  if (result.rowCount === 0 || !result.rows[0]?.image_data) {
+  if (result.rowCount === 0) {
     res.status(404).json({ error: "Image not found" });
     return;
   }
 
-  const s3Url = buildS3ObjectUrl(result.rows[0].image_key as string | null | undefined);
-  if (s3Url) {
-    res.redirect(302, s3Url);
-    return;
+  const imageKey = result.rows[0].image_key as string | null;
+
+  // Try to fetch from S3
+  if (imageKey) {
+    const s3Object = await getS3Object(imageKey);
+    if (s3Object) {
+      res.setHeader("Content-Type", s3Object.contentType);
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.send(s3Object.body);
+      return;
+    }
   }
 
   const parsed = parseDataUrl(result.rows[0].image_data as string);

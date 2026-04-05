@@ -6,6 +6,7 @@ import { Readable } from "stream";
 
 const ITEM_THUMB_SIZE = 400;
 const AVATAR_THUMB_SIZE = 200;
+const ENTRY_TIMEOUT_MS = Number(process.env.THUMBNAIL_ENTRY_TIMEOUT_MS || 20000);
 
 type ClothingRow = {
   id: string;
@@ -93,6 +94,24 @@ async function getSourceBuffer(
   return null;
 }
 
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    promise
+      .then((result) => {
+        clearTimeout(timer);
+        resolve(result);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 async function run() {
   console.log("Scanning for items without thumbnails...\n");
   const items = await pool.query<ClothingRow>(
@@ -108,33 +127,39 @@ async function run() {
   for (const row of items.rows) {
     process.stdout.write(`  [item ${row.id}] `);
 
-    const src = await getSourceBuffer(row.image_key, row.image_data);
-    if (!src) {
-      console.log("skipped (no source image)");
-      continue;
-    }
-
     try {
-      let currentImageKey = row.image_key;
+      await withTimeout(
+        (async () => {
+          const src = await getSourceBuffer(row.image_key, row.image_data);
+          if (!src) {
+            console.log("skipped (no source image)");
+            return;
+          }
 
-      if (!currentImageKey && row.image_data) {
-        const parsed = parseDataUrl(row.image_data);
-        if (parsed) {
-          currentImageKey = await uploadBuffer(`items/${row.id}/full`, src, parsed.contentType);
-          process.stdout.write(` full uploaded ${currentImageKey}, `);
-        }
-      }
+          let currentImageKey = row.image_key;
 
-      const thumbBuf = await generateThumbnail(src, ITEM_THUMB_SIZE);
-      const thumbKey = await uploadBuffer(`items/${row.id}/thumb`, thumbBuf, "image/jpeg");
+          if (!currentImageKey && row.image_data) {
+            const parsed = parseDataUrl(row.image_data);
+            if (parsed) {
+              currentImageKey = await uploadBuffer(`items/${row.id}/full`, src, parsed.contentType);
+              process.stdout.write(` full uploaded ${currentImageKey}, `);
+            }
+          }
 
-      await pool.query(
-        `UPDATE clothing_items SET image_key = COALESCE(image_key, $1), thumbnail_key = $2 WHERE id = $3`,
-        [currentImageKey, thumbKey, row.id],
+          const thumbBuf = await generateThumbnail(src, ITEM_THUMB_SIZE);
+          const thumbKey = await uploadBuffer(`items/${row.id}/thumb`, thumbBuf, "image/jpeg");
+
+          await pool.query(
+            `UPDATE clothing_items SET image_key = COALESCE(image_key, $1), thumbnail_key = $2 WHERE id = $3`,
+            [currentImageKey, thumbKey, row.id],
+          );
+
+          itemsUpdated += 1;
+          console.log(`thumbnail uploaded ${thumbKey}`);
+        })(),
+        ENTRY_TIMEOUT_MS,
+        `item ${row.id}`,
       );
-
-      itemsUpdated += 1;
-      console.log(`thumbnail uploaded ${thumbKey}`);
     } catch (e) {
       console.log(`failed: ${(e as Error).message}`);
     }
@@ -154,33 +179,43 @@ async function run() {
   for (const row of users.rows) {
     process.stdout.write(`  [user ${row.id}] `);
 
-    const src = await getSourceBuffer(row.avatar_key, row.avatar_data);
-    if (!src) {
-      console.log("skipped (no source image)");
-      continue;
-    }
-
     try {
-      let currentAvatarKey = row.avatar_key;
+      await withTimeout(
+        (async () => {
+          const src = await getSourceBuffer(row.avatar_key, row.avatar_data);
+          if (!src) {
+            console.log("skipped (no source image)");
+            return;
+          }
 
-      if (!currentAvatarKey && row.avatar_data) {
-        const parsed = parseDataUrl(row.avatar_data);
-        if (parsed) {
-          currentAvatarKey = await uploadBuffer(`avatars/${row.id}/full`, src, parsed.contentType);
-          process.stdout.write(` full uploaded ${currentAvatarKey}, `);
-        }
-      }
+          let currentAvatarKey = row.avatar_key;
 
-      const thumbBuf = await generateThumbnail(src, AVATAR_THUMB_SIZE);
-      const thumbKey = await uploadBuffer(`avatars/${row.id}/thumb`, thumbBuf, "image/jpeg");
+          if (!currentAvatarKey && row.avatar_data) {
+            const parsed = parseDataUrl(row.avatar_data);
+            if (parsed) {
+              currentAvatarKey = await uploadBuffer(
+                `avatars/${row.id}/full`,
+                src,
+                parsed.contentType,
+              );
+              process.stdout.write(` full uploaded ${currentAvatarKey}, `);
+            }
+          }
 
-      await pool.query(
-        `UPDATE users SET avatar_key = COALESCE(avatar_key, $1), avatar_thumbnail_key = $2 WHERE id = $3`,
-        [currentAvatarKey, thumbKey, row.id],
+          const thumbBuf = await generateThumbnail(src, AVATAR_THUMB_SIZE);
+          const thumbKey = await uploadBuffer(`avatars/${row.id}/thumb`, thumbBuf, "image/jpeg");
+
+          await pool.query(
+            `UPDATE users SET avatar_key = COALESCE(avatar_key, $1), avatar_thumbnail_key = $2 WHERE id = $3`,
+            [currentAvatarKey, thumbKey, row.id],
+          );
+
+          usersUpdated += 1;
+          console.log(`thumbnail uploaded ${thumbKey}`);
+        })(),
+        ENTRY_TIMEOUT_MS,
+        `user ${row.id}`,
       );
-
-      usersUpdated += 1;
-      console.log(`thumbnail uploaded ${thumbKey}`);
     } catch (e) {
       console.log(`failed: ${(e as Error).message}`);
     }
