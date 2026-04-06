@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import Cropper from 'react-easy-crop'
 import type { Area } from 'react-easy-crop'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -372,9 +373,11 @@ export default function Closet() {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {items.map((item) => (
-            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5 relative group">
+            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5 relative group hover:bg-[#ece9d8]/50 transition-colors">
               <button
-                onClick={async () => {
+                onClick={async (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
                   if (!window.confirm('Are you sure you want to delete this item?')) return;
                   try {
                     await deleteItem(item.id)
@@ -383,20 +386,23 @@ export default function Closet() {
                     alert('Failed to delete item')
                   }
                 }}
-                className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer"
+                className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer z-10"
                 title="Delete item"
               >
                 ✕
               </button>
-              <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center text-3xl border border-[#aca899] overflow-hidden">
-                {item.image_data ? (
-                  <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" />
-                ) : (
-                  '👕'
-                )}
-              </div>
-              <span className="font-semibold text-xs">{item.name}</span>
-              <span className="text-[11px] text-xp-muted">{item.category}</span>
+              
+              <Link to={`/item/${item.id}`} className="w-full h-full flex flex-col items-center gap-1.5 no-underline text-inherit">
+                <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center text-3xl border border-[#aca899] overflow-hidden">
+                  {item.image_data ? (
+                    <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" />
+                  ) : (
+                    '👕'
+                  )}
+                </div>
+                <span className="font-semibold text-xs text-center">{item.name}</span>
+                <span className="text-[11px] text-xp-muted text-center">{item.category}</span>
+              </Link>
             </div>
           ))}
         </div>

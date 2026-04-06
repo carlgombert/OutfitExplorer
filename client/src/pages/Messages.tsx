@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import profilePic from "../assets/profile_picture.webp";
 import {
   fetchConversations,
+  markConversationRead,
   sendMessage as apiSendMessage,
   type ChatMessage,
   type Conversation,
@@ -33,6 +34,7 @@ function mergeConversationsWithFriends(
         id: `friend-${friend.id}`,
         username: friend.username,
         avatar_data: friend.avatar_data,
+        unread_count: 0,
         messages: [],
       });
     }
@@ -48,6 +50,7 @@ function appendMessageToConversation(
     username: string;
     avatar_data?: string;
     message: ChatMessage;
+    bumpUnread: boolean;
   },
 ) {
   const existingIndex = current.findIndex(
@@ -64,6 +67,9 @@ function appendMessageToConversation(
       id: existing.id.startsWith("friend-")
         ? data.conversation_id
         : existing.id,
+      unread_count: data.bumpUnread
+        ? (existing.unread_count || 0) + 1
+        : existing.unread_count || 0,
       messages: alreadyExists
         ? existing.messages
         : [...existing.messages, data.message],
@@ -77,6 +83,7 @@ function appendMessageToConversation(
       id: data.conversation_id,
       username: data.username,
       avatar_data: data.avatar_data,
+      unread_count: data.bumpUnread ? 1 : 0,
       messages: [data.message],
     },
     ...current,
@@ -175,7 +182,9 @@ export default function Messages() {
               from: data.from,
               text: data.text,
               time: data.time,
+              read: data.from === "me" ? false : true,
             },
+            bumpUnread: data.from === "them" && data.username !== activeUser,
           }),
       );
     });
@@ -183,7 +192,7 @@ export default function Messages() {
     return () => {
       socket.off("new_message");
     };
-  }, [queryClient]);
+  }, [activeUser, queryClient]);
 
   const sendMessageMutation = useMutation({
     mutationFn: ({ username, text }: { username: string; text: string }) =>
@@ -207,6 +216,7 @@ export default function Messages() {
             text,
             time: new Date().toISOString(),
           },
+          bumpUnread: false,
         }),
       );
 
@@ -251,6 +261,27 @@ export default function Messages() {
       queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
     },
   });
+
+  const markReadMutation = useMutation({
+    mutationFn: (conversationId: string) => markConversationRead(conversationId),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
+    },
+  });
+
+  useEffect(() => {
+    if (!activeConvo) return;
+    if (activeConvo.id.startsWith("friend-")) return;
+    if (!activeConvo.unread_count) return;
+
+    queryClient.setQueryData<Conversation[]>(CONVERSATIONS_QUERY_KEY, (prev = []) =>
+      prev.map((convo) =>
+        convo.id === activeConvo.id ? { ...convo, unread_count: 0 } : convo,
+      ),
+    );
+
+    markReadMutation.mutate(activeConvo.id);
+  }, [activeConvo, markReadMutation, queryClient]);
 
   async function handleSend() {
     const text = draft.trim();
@@ -301,11 +332,18 @@ export default function Messages() {
                       </p>
                     )}
                   </div>
-                  {last && (
-                    <span className="text-[10px] text-xp-muted shrink-0">
-                      {formatLocalTime(last.time)}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {(convo.unread_count || 0) > 0 && (
+                      <span className="min-w-5 h-5 px-1 rounded-full bg-[#0b61d8] text-white text-[10px] font-bold flex items-center justify-center">
+                        {convo.unread_count}
+                      </span>
+                    )}
+                    {last && (
+                      <span className="text-[10px] text-xp-muted">
+                        {formatLocalTime(last.time)}
+                      </span>
+                    )}
+                  </div>
                 </button>
               );
             })}

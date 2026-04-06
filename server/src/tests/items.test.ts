@@ -86,8 +86,65 @@ describe("Items Routes", () => {
       expect(response.status).toBe(200);
       expect(pool.query).toHaveBeenCalledWith(
         expect.stringContaining("AND category = $2 AND name ILIKE $3"),
-        expect.arrayContaining(["user-123", "Tops", "%Blue%"]) 
+        expect.arrayContaining(["user-123", "Tops", "%Blue%"])
       );
+    });
+  });
+
+  describe("GET /items/:id", () => {
+    it("should return a single item", async () => {
+      vi.mocked(getUserId).mockReturnValue("user-123");
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: "item-123", name: "Cool Shirt", user_id: "user-123", is_friend: false }],
+      } as any);
+
+      const response = await request(app)
+        .get("/api/items/item-123")
+        .set("Authorization", "Bearer mock-token");
+
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty("name", "Cool Shirt");
+    });
+
+    it("should return a friend's item", async () => {
+      vi.mocked(getUserId).mockReturnValue("user-123");
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: "item-456", name: "Friend Shirt", user_id: "user-456", is_friend: true }],
+      } as any);
+
+      const response = await request(app)
+        .get("/api/items/item-456")
+        .set("Authorization", "Bearer mock-token");
+
+      expect(response.status).toBe(200);
+      expect(response.body).toHaveProperty("name", "Friend Shirt");
+    });
+
+    it("should return 403 if item belongs to a non-friend", async () => {
+      vi.mocked(getUserId).mockReturnValue("user-123");
+      vi.mocked(pool.query).mockResolvedValueOnce({
+        rowCount: 1,
+        rows: [{ id: "item-789", name: "Stranger Shirt", user_id: "user-789", is_friend: false }],
+      } as any);
+
+      const response = await request(app)
+        .get("/api/items/item-789")
+        .set("Authorization", "Bearer mock-token");
+
+      expect(response.status).toBe(403);
+    });
+
+    it("should return 404 if item not found", async () => {
+      vi.mocked(getUserId).mockReturnValue("user-123");
+      vi.mocked(pool.query).mockResolvedValueOnce({ rowCount: 0, rows: [] } as any);
+
+      const response = await request(app)
+        .get("/api/items/unknown")
+        .set("Authorization", "Bearer mock-token");
+
+      expect(response.status).toBe(404);
     });
   });
 

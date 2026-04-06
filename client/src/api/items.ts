@@ -6,6 +6,8 @@ const API_BASE = import.meta.env.PROD ? "/api" : "http://localhost:3000/api";
 
 export interface ClothingItem {
   id: string;
+  user_id: string;
+  owner_username?: string;
   name: string;
   category: string;
   image_data: string;
@@ -37,7 +39,14 @@ export async function fetchItems(
   const res = await apiFetch(`${API_BASE}/items?${q.toString()}`, {
     headers: authHeaders(),
   });
-  if (!res.ok) throw new Error("Failed to fetch items");
+  return res.json();
+}
+
+export async function fetchItem(id: string): Promise<ClothingItem> {
+  const res = await apiFetch(`${API_BASE}/items/${id}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch item");
   return res.json();
 }
 

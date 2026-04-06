@@ -189,6 +189,45 @@ router.get("/:id/image", async (req: Request, res: Response) => {
   res.send(parsed.bytes);
 });
 
+router.get("/:id", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { id } = req.params;
+
+  // Check if current user is owner OR if they are friends with the owner
+  const result = await pool.query(
+    `SELECT ci.*, u.username as owner_username,
+            EXISTS (
+              SELECT 1 FROM friendships 
+              WHERE ((requester_id = $1 AND addressee_id = ci.user_id) OR (addressee_id = $1 AND requester_id = ci.user_id))
+              AND status = 'accepted'
+            ) AS is_friend
+     FROM clothing_items ci
+     JOIN users u ON u.id = ci.user_id
+     WHERE ci.id = $2`,
+    [user_id, id],
+  );
+
+  if (result.rowCount === 0) {
+    res.status(404).json({ error: "Item not found" });
+    return;
+  }
+
+  const item = result.rows[0];
+
+  if (item.user_id !== user_id && !item.is_friend) {
+    res.status(403).json({ error: "You do not have permission to view this item" });
+    return;
+  }
+
+  const mappingResult = applyItemUrls(item);
+  res.json(mappingResult);
+});
+
 router.delete("/:id", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {

@@ -57,7 +57,11 @@ export default function OutfitDetail() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
         {outfit.items.map((item) => (
-          <div key={item.id} className="xp-card p-2 flex flex-col gap-1">
+          <Link
+            key={item.id}
+            to={`/item/${item.id}`}
+            className="xp-card p-2 flex flex-col gap-1 hover:bg-[#ece9d8]/50 transition-colors no-underline text-inherit"
+          >
             <div className="aspect-square rounded bg-xp-silver border border-[#aca899] overflow-hidden">
               <img
                 src={item.image_data}
@@ -65,9 +69,13 @@ export default function OutfitDetail() {
                 className="w-full h-full object-cover"
               />
             </div>
-            <p className="text-xs font-semibold truncate">{item.name}</p>
-            <p className="text-[11px] text-xp-muted">{item.category}</p>
-          </div>
+            <p className="text-xs font-semibold truncate text-center">
+              {item.name}
+            </p>
+            <p className="text-[11px] text-xp-muted text-center">
+              {item.category}
+            </p>
+          </Link>
         ))}
       </div>
     </div>

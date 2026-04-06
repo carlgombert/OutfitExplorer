@@ -1,6 +1,6 @@
 import { apiFetch, authHeaders } from "./auth";
 
-const API_BASE = import.meta.env.PROD ? '/api' : 'http://localhost:3000/api'
+const API_BASE = import.meta.env.PROD ? "/api" : "http://localhost:3000/api";
 
 export interface ChatMessage {
   id: string;
@@ -8,12 +8,14 @@ export interface ChatMessage {
   text: string;
   time: string;
   conversation_id?: string;
+  read?: boolean;
 }
 
 export interface Conversation {
   id: string;
   username: string;
   avatar_data?: string;
+  unread_count?: number;
   messages: ChatMessage[];
 }
 
@@ -55,4 +57,20 @@ export async function sendMessage(
   }
 
   return res.json();
+}
+
+export async function markConversationRead(
+  conversationId: string | number,
+): Promise<void> {
+  const response = await apiFetch(
+    `${API_BASE}/messages/read/${conversationId}`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error("Failed to mark conversation as read");
+  }
 }

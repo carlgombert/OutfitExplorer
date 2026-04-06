@@ -84,7 +84,7 @@ export default function Feed() {
       const previousFeed =
         queryClient.getQueryData<InfiniteData<PaginatedFeedOutfits>>(key);
 
-      if (previousFeed && username) {
+      if (previousFeed) {
         queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(key, {
           ...previousFeed,
           pages: previousFeed.pages.map((page) => ({
@@ -113,8 +113,31 @@ export default function Feed() {
         queryClient.setQueryData(context.key, context.previousFeed);
       }
     },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: feedKey });
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(
+        feedKey,
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            pages: current.pages.map((page) => ({
+              ...page,
+              data: page.data.map((outfit) => {
+                if (outfit.id !== variables.outfit_id) return outfit;
+                const targetLiked = data.liked;
+                const prevLiked = !!outfit.liked_by_me;
+                const delta =
+                  targetLiked === prevLiked ? 0 : targetLiked ? 1 : -1;
+                return {
+                  ...outfit,
+                  liked_by_me: targetLiked,
+                  likes_count: Math.max(0, outfit.likes_count + delta),
+                };
+              }),
+            })),
+          };
+        },
+      );
     },
   });
 
@@ -164,11 +187,44 @@ export default function Feed() {
         setDrafts((prev) => ({ ...prev, [context.outfit_id]: context.draft }));
       }
     },
-    onSuccess: (_, variables) => {
+    onSuccess: (serverComment, variables) => {
       setDrafts((prev) => ({ ...prev, [variables.outfit_id]: "" }));
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: feedKey });
+      queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(
+        feedKey,
+        (current) => {
+          if (!current) return current;
+          return {
+            ...current,
+            pages: current.pages.map((page) => ({
+              ...page,
+              data: page.data.map((outfit) => {
+                if (outfit.id !== variables.outfit_id) return outfit;
+
+                const withoutOptimistic = outfit.recent_comments.filter(
+                  (c) => !String(c.id).startsWith("optimistic-"),
+                );
+
+                const alreadyPresent = withoutOptimistic.some(
+                  (c) => c.id === serverComment.id,
+                );
+
+                const nextComments = alreadyPresent
+                  ? withoutOptimistic
+                  : [...withoutOptimistic, serverComment].slice(-3);
+
+                return {
+                  ...outfit,
+                  comments_count: Math.max(
+                    outfit.comments_count,
+                    nextComments.length,
+                  ),
+                  recent_comments: nextComments,
+                };
+              }),
+            })),
+          };
+        },
+      );
     },
   });
 
@@ -299,6 +355,7 @@ export default function Feed() {
                             outfit_id: outfit.id,
                           })
                         }
+                        disabled={createLikeMutation.isPending}
                         className="btn-xp flex items-center gap-1 text-xs !px-2 !py-0.5"
                       >
                         <span>

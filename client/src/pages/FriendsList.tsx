@@ -97,7 +97,8 @@ export default function FriendsList() {
     mutationFn: (u: string) => removeFriend(u),
     onMutate: async (removedUsername) => {
       await queryClient.cancelQueries({ queryKey: friendsQueryKey });
-      const previousFriends = queryClient.getQueryData<Friend[]>(friendsQueryKey) || [];
+      const previousFriends =
+        queryClient.getQueryData<Friend[]>(friendsQueryKey) || [];
 
       queryClient.setQueryData<Friend[]>(
         friendsQueryKey,
@@ -124,17 +125,27 @@ export default function FriendsList() {
         queryClient.cancelQueries({ queryKey: qk.friendAlerts() }),
       ]);
 
-      const previousFriends = queryClient.getQueryData<Friend[]>(friendsQueryKey) || [];
-      const previousAlerts = queryClient.getQueryData<Friend[]>(qk.friendAlerts()) || [];
-      const acceptedFriend = previousAlerts.find((a) => a.username === acceptedUsername);
+      const previousFriends =
+        queryClient.getQueryData<Friend[]>(friendsQueryKey) || [];
+      const previousAlerts =
+        queryClient.getQueryData<Friend[]>(qk.friendAlerts()) || [];
+      const acceptedFriend = previousAlerts.find(
+        (a) => a.username === acceptedUsername,
+      );
 
       queryClient.setQueryData<Friend[]>(
         qk.friendAlerts(),
         previousAlerts.filter((a) => a.username !== acceptedUsername),
       );
 
-      if (acceptedFriend && !previousFriends.some((f) => f.username === acceptedUsername)) {
-        queryClient.setQueryData<Friend[]>(friendsQueryKey, [acceptedFriend, ...previousFriends]);
+      if (
+        acceptedFriend &&
+        !previousFriends.some((f) => f.username === acceptedUsername)
+      ) {
+        queryClient.setQueryData<Friend[]>(friendsQueryKey, [
+          acceptedFriend,
+          ...previousFriends,
+        ]);
       }
 
       return { previousFriends, previousAlerts };
@@ -310,7 +321,7 @@ export default function FriendsList() {
               <button
                 className="btn-xp-green text-xs"
                 onClick={() => sendRequestMutation.mutate(friend.username)}
-                disabled={sendRequestMutation.isPending}
+                disabled={optimisticRequested.has(friend.username)}
               >
                 Add
               </button>

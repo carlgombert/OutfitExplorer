@@ -23,7 +23,15 @@ router.get("/", async (req: Request, res: Response) => {
     }
 
     const convResult = await pool.query(
-      `SELECT c.id AS conversation_id, u.id AS user_id, u.username, u.avatar_data, u.avatar_thumbnail_key, u.avatar_key, MAX(m.sent_at) as last_activity
+      `SELECT
+         c.id AS conversation_id,
+         u.id AS user_id,
+         u.username,
+         u.avatar_data,
+         u.avatar_thumbnail_key,
+         u.avatar_key,
+         MAX(m.sent_at) as last_activity,
+         COUNT(*) FILTER (WHERE m.sender_id != $1 AND m.is_read = FALSE)::int AS unread_count
        FROM conversation_participants cp1
        JOIN conversation_participants cp2 ON cp1.conversation_id = cp2.conversation_id
        JOIN users u ON u.id = cp2.user_id
@@ -44,7 +52,7 @@ router.get("/", async (req: Request, res: Response) => {
     const conversationIds = conversations.map((c) => c.conversation_id);
 
     const msgResult = await pool.query(
-      `SELECT m.id, m.conversation_id, m.sender_id, m.body AS text, m.sent_at
+      `SELECT m.id, m.conversation_id, m.sender_id, m.body AS text, m.sent_at, m.is_read
        FROM messages m
        WHERE m.conversation_id = ANY($1)
        ORDER BY m.sent_at ASC`,
@@ -62,6 +70,7 @@ router.get("/", async (req: Request, res: Response) => {
             from: m.sender_id === user_id ? "me" : "them",
             text: m.text,
             time: m.sent_at,
+            read: m.sender_id === user_id ? Boolean(m.is_read) : true,
           };
         });
 
@@ -71,6 +80,7 @@ router.get("/", async (req: Request, res: Response) => {
         id: conv.conversation_id,
         username: mappedConv.username,
         avatar_data: mappedConv.avatar_data,
+        unread_count: conv.unread_count || 0,
         messages: convMessages,
       };
     });
@@ -79,6 +89,43 @@ router.get("/", async (req: Request, res: Response) => {
     res.json(formattedConversations);
   } catch (err) {
     console.error("Error fetching messages:", err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/read/:conversationId", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { conversationId } = req.params;
+
+  try {
+    const participant = await pool.query(
+      `SELECT 1 FROM conversation_participants WHERE conversation_id = $1 AND user_id = $2`,
+      [conversationId, user_id],
+    );
+
+    if (participant.rowCount === 0) {
+      res.status(403).json({ error: "Forbidden" });
+      return;
+    }
+
+    await pool.query(
+      `UPDATE messages
+       SET is_read = TRUE, read_at = NOW()
+       WHERE conversation_id = $1
+         AND sender_id != $2
+         AND is_read = FALSE`,
+      [conversationId, user_id],
+    );
+
+    await deleteCacheByPrefix(`messages:conversations:${user_id}`);
+    res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error("Error marking messages as read:", err);
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -151,14 +198,13 @@ router.post("/:username", async (req: Request, res: Response) => {
     }
 
     const newMessage = await pool.query(
-      `INSERT INTO messages (conversation_id, sender_id, body)
-       VALUES ($1, $2, $3)
+      `INSERT INTO messages (conversation_id, sender_id, body, is_read)
+       VALUES ($1, $2, $3, FALSE)
        RETURNING id, body AS text, sent_at`,
       [conversation_id, user_id, text],
     );
 
     const m = newMessage.rows[0];
-    const sent = new Date(m.sent_at);
 
     const messagePayload = {
       id: m.id,
@@ -191,6 +237,7 @@ router.post("/:username", async (req: Request, res: Response) => {
       from: "me",
       text: m.text,
       time: m.sent_at,
+      read: false,
     });
   } catch (err) {
     await pool.query("ROLLBACK");

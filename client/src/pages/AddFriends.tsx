@@ -1,41 +1,74 @@
-import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import { useQuery, useMutation } from '@tanstack/react-query'
-import { searchUsers, sendFriendRequest } from '../api/friendship'
-import profilePic from '../assets/profile_picture.webp'
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { searchUsers, sendFriendRequest } from "../api/friendship";
+import profilePic from "../assets/profile_picture.webp";
 
 export default function AddFriends() {
-  const [query, setQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [added, setAdded] = useState<Set<string>>(new Set())
+  const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [added, setAdded] = useState<Set<string>>(new Set());
+  const [pendingAdds, setPendingAdds] = useState<Set<string>>(new Set());
 
   // Debounce search query
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQuery(query)
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [query])
+      setDebouncedQuery(query);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   const { data: searchResults, isLoading } = useQuery({
-    queryKey: ['user-search', debouncedQuery],
+    queryKey: ["user-search", debouncedQuery],
     queryFn: () => searchUsers(debouncedQuery),
-    enabled: debouncedQuery.trim().length > 0
-  })
+    enabled: debouncedQuery.trim().length > 0,
+  });
 
   const sendRequestMutation = useMutation({
     mutationFn: (username: string) => sendFriendRequest(username),
+    onMutate: (username) => {
+      setPendingAdds((prev) => new Set(prev).add(username));
+      setAdded((prev) => new Set(prev).add(username));
+      return { username };
+    },
+    onError: (_error, _username, context) => {
+      if (!context) return;
+      setPendingAdds((prev) => {
+        const next = new Set(prev);
+        next.delete(context.username);
+        return next;
+      });
+      setAdded((prev) => {
+        const next = new Set(prev);
+        next.delete(context.username);
+        return next;
+      });
+    },
     onSuccess: (_, username) => {
-      setAdded((prev) => new Set(prev).add(username))
-    }
-  })
+      setAdded((prev) => new Set(prev).add(username));
+      setPendingAdds((prev) => {
+        const next = new Set(prev);
+        next.delete(username);
+        return next;
+      });
+    },
+    onSettled: (_data, _error, username) => {
+      setPendingAdds((prev) => {
+        const next = new Set(prev);
+        next.delete(username);
+        return next;
+      });
+    },
+  });
 
-  const results = searchResults?.data || []
+  const results = searchResults?.data || [];
 
   return (
     <div className="space-y-4 max-w-md mx-auto">
       <div className="flex items-center gap-4">
-        <Link to="/friends" className="btn-xp text-xs px-2">&larr;</Link>
+        <Link to="/friends" className="btn-xp text-xs px-2">
+          &larr;
+        </Link>
         <h1 className="text-lg font-bold">Add Friends</h1>
       </div>
 
@@ -55,7 +88,9 @@ export default function AddFriends() {
 
       {/* States */}
       {isLoading && (
-        <div className="p-8 text-center text-xp-muted italic text-sm">Searching...</div>
+        <div className="p-8 text-center text-xp-muted italic text-sm">
+          Searching...
+        </div>
       )}
 
       {debouncedQuery.trim() && !isLoading && results.length === 0 && (
@@ -71,7 +106,10 @@ export default function AddFriends() {
               key={user.id}
               className="xp-card px-4 py-3 flex items-center justify-between"
             >
-              <Link to={`/user/${user.username}`} className="flex items-center gap-3 hover:opacity-80">
+              <Link
+                to={`/user/${user.username}`}
+                className="flex items-center gap-3 hover:opacity-80"
+              >
                 <img
                   src={user.avatar_data || profilePic}
                   alt={user.username}
@@ -79,16 +117,22 @@ export default function AddFriends() {
                 />
                 <div className="flex flex-col">
                   <span className="text-sm font-semibold">{user.username}</span>
-                  {user.bio && <span className="text-[10px] text-xp-muted line-clamp-1">{user.bio}</span>}
+                  {user.bio && (
+                    <span className="text-[10px] text-xp-muted line-clamp-1">
+                      {user.bio}
+                    </span>
+                  )}
                 </div>
               </Link>
               {added.has(user.username) ? (
-                <span className="text-xs text-xp-muted font-semibold">Sent ✓</span>
+                <span className="text-xs text-xp-muted font-semibold">
+                  {pendingAdds.has(user.username) ? "Sending..." : "Sent ✓"}
+                </span>
               ) : (
                 <button
                   className="btn-xp-green text-xs"
                   onClick={() => sendRequestMutation.mutate(user.username)}
-                  disabled={sendRequestMutation.isPending}
+                  disabled={pendingAdds.has(user.username)}
                 >
                   Add Friend
                 </button>
@@ -98,5 +142,5 @@ export default function AddFriends() {
         </div>
       )}
     </div>
-  )
+  );
 }

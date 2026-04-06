@@ -98,6 +98,10 @@ async function runStartupMigrations() {
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_key TEXT");
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_thumbnail_data TEXT");
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_thumbnail_key TEXT");
+  await pool.query(
+    "ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE",
+  );
+  await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ");
 }
 
 async function runDatabaseNetworkPreflight() {

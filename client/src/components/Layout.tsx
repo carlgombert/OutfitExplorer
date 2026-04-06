@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
+import { fetchConversations } from "../api/messages";
+import { qk } from "../util/queryKeys";
 import closetIcon from "../assets/closet.svg";
 import friendsIcon from "../assets/friends.svg";
 import profileIcon from "../assets/profile.svg";
@@ -14,6 +17,24 @@ import logo from "../assets/logo.png";
 export default function Layout() {
   const { username } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const { data: conversations = [] } = useQuery({
+    queryKey: qk.messageConversations(),
+    queryFn: fetchConversations,
+    staleTime: 5 * 1000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: 15 * 1000,
+  });
+
+  const unreadMessageCount = useMemo(
+    () =>
+      conversations.reduce(
+        (sum, conversation) => sum + (conversation.unread_count || 0),
+        0,
+      ),
+    [conversations],
+  );
 
   const links = [
     { to: "/closet", label: "/closet", icon: closetIcon },
@@ -48,17 +69,26 @@ export default function Layout() {
         <div className="flex flex-col md:flex-row flex-1">
           {/* Desktop sidebar – unchanged */}
           <nav className="hidden md:flex md:flex-col gap-1 bg-xp-panel md:border-r border-[#aca899] md:py-3 md:px-3 md:w-40 shrink-0">
-            {links.map(({ to, label }) => (
-              <NavLink
-                key={to}
-                to={to}
-                className={({ isActive }) =>
-                  isActive ? "xp-tab xp-tab-active" : "xp-tab"
-                }
-              >
-                {label}
-              </NavLink>
-            ))}
+            {links.map(({ to, label }) => {
+              const isMessagesLink = to === "/messages";
+
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    `${isActive ? "xp-tab xp-tab-active" : "xp-tab"} relative`
+                  }
+                >
+                  <span>{label}</span>
+                  {isMessagesLink && unreadMessageCount > 0 && (
+                    <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                      {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
+                    </span>
+                  )}
+                </NavLink>
+              );
+            })}
           </nav>
 
           {/* Page content */}
@@ -86,8 +116,13 @@ export default function Layout() {
         {/* More button */}
         <button
           onClick={() => setMobileMenuOpen((o) => !o)}
-          className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${mobileMenuOpen ? "bg-white/20" : ""}`}
+          className={`relative flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${mobileMenuOpen ? "bg-white/20" : ""}`}
         >
+          {!mobileMenuOpen && unreadMessageCount > 0 && (
+            <span className="absolute top-0 right-0 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+              {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
+            </span>
+          )}
           <span className="text-base">☰</span>
           <span>More</span>
         </button>
@@ -103,19 +138,28 @@ export default function Layout() {
             className="xp-more-drawer absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
             onClick={(e) => e.stopPropagation()}
           >
-            {links.slice(4).map(({ to, label, icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                onClick={() => setMobileMenuOpen(false)}
-                className={({ isActive }) =>
-                  `flex flex-col items-center gap-1 py-2 rounded text-xs ${isActive ? "xp-tab-active font-bold" : "hover:bg-xp-silver"}`
-                }
-              >
-                <img src={icon} alt="" className="w-5 h-5" />
-                <span>{label.replaceAll("/", "")}</span>
-              </NavLink>
-            ))}
+            {links.slice(4).map(({ to, label, icon }) => {
+              const isMessagesLink = to === "/messages";
+
+              return (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={({ isActive }) =>
+                    `relative flex flex-col items-center gap-1 py-2 rounded text-xs ${isActive ? "xp-tab-active font-bold" : "hover:bg-xp-silver"}`
+                  }
+                >
+                  {isMessagesLink && unreadMessageCount > 0 && (
+                    <span className="absolute top-1 right-3 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                      {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
+                    </span>
+                  )}
+                  <img src={icon} alt="" className="w-5 h-5" />
+                  <span>{label.replaceAll("/", "")}</span>
+                </NavLink>
+              );
+            })}
           </div>
         </div>
       )}

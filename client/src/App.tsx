@@ -16,6 +16,7 @@ import Landing from "./pages/Landing";
 import InviteFriend from "./pages/InviteFriend";
 import Help from "./pages/Help";
 import OutfitDetail from "./pages/OutfitDetail";
+import ItemDetail from "./pages/ItemDetail";
 import { inputZoomControl } from "./hooks/InputZoomControl";
 
 export default function App() {
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="/closet" element={<Closet />} />
           <Route path="/outfits" element={<Outfits />} />
           <Route path="/outfits/:id" element={<OutfitDetail />} />
+          <Route path="/item/:id" element={<ItemDetail />} />
           <Route path="/feed" element={<Feed />} />
           <Route path="/friends" element={<FriendsList />} />
           <Route path="/add-friends" element={<AddFriends />} />
