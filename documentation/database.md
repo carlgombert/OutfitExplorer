@@ -8,23 +8,37 @@ erDiagram
     string username
     text password_hash
     text bio
-    text avatar_url
+    text avatar_data
+    text avatar_key
+    text avatar_thumbnail_data
+    text avatar_thumbnail_key
     boolean is_private
     timestamptz created_at
+    timestamptz updated_at
   }
   clothing_items {
     uuid id PK
     uuid user_id FK
     string name
     string category
-    text image_url
+    text image_data
+    text image_key
+    text thumbnail_data
+    text thumbnail_key
+    string color_hex
+    int color_h
+    int color_s
+    int color_l
     timestamptz created_at
   }
   outfits {
     uuid id PK
     uuid user_id FK
     string name
+    text body
+    boolean is_thread
     timestamptz created_at
+    timestamptz updated_at
   }
   outfit_items {
     uuid outfit_id FK
@@ -44,6 +58,7 @@ erDiagram
     uuid addressee_id FK
     string status
     timestamptz created_at
+    timestamptz updated_at
   }
   outfit_likes {
     uuid user_id FK
@@ -55,6 +70,18 @@ erDiagram
     uuid outfit_id FK
     uuid user_id FK
     text body
+    uuid parent_id FK
+    int reply_count
+    timestamptz created_at
+  }
+  notifications {
+    uuid id PK
+    uuid recipient_id FK
+    uuid actor_id FK
+    string type
+    uuid outfit_id FK
+    uuid comment_id FK
+    boolean is_read
     timestamptz created_at
   }
   conversations {
@@ -84,6 +111,11 @@ erDiagram
   outfits ||--o{ outfit_likes : receives
   users ||--o{ outfit_comments : writes
   outfits ||--o{ outfit_comments : has
+  outfit_comments ||--o{ outfit_comments : "reply to"
+  users ||--o{ notifications : receives
+  users ||--o{ notifications : "triggered by"
+  outfits ||--o{ notifications : "related post"
+  outfit_comments ||--o{ notifications : "related comment"
   conversations ||--o{ conversation_participants : includes
   users ||--o{ conversation_participants : "member of"
   conversations ||--o{ messages : contains
