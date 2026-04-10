@@ -10,6 +10,7 @@ import {
 import { qk } from "../../util/queryKeys";
 import profilePic from "../../assets/profile_picture.webp";
 import TextWithMentions from "./TextWithMentions";
+import GifPicker from "./GifPicker";
 
 function resolveImageSrc(pathOrDataUrl?: string) {
   if (!pathOrDataUrl) return "";
@@ -17,6 +18,28 @@ function resolveImageSrc(pathOrDataUrl?: string) {
   return import.meta.env.PROD
     ? pathOrDataUrl
     : `http://localhost:3000${pathOrDataUrl}`;
+}
+
+function GifDisplay({ gifUrl }: { gifUrl: string }) {
+  const [loaded, setLoaded] = useState(false);
+  const [errored, setErrored] = useState(false);
+  if (errored) return null;
+  return (
+    <div className="mt-1 relative inline-block max-w-[180px]">
+      {!loaded && (
+        <div className="w-[180px] h-[100px] rounded bg-[#ece9d8] animate-pulse" />
+      )}
+      <img
+        src={gifUrl}
+        alt="GIF"
+        className={`rounded border border-[#aca899] max-w-[180px] max-h-[180px] object-contain ${loaded ? "block" : "hidden"}`}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => setErrored(true)}
+      />
+    </div>
+  );
 }
 
 function timeAgo(dateStr: string) {
@@ -122,10 +145,20 @@ function CommentRow({
               {comment.username}
             </Link>
           )}{" "}
-          <span className={isDeleted ? "italic text-xp-muted/70" : ""}>
-            <TextWithMentions text={comment.body} />
-          </span>
+          {!isDeleted && comment.body && (
+            <span>
+              <TextWithMentions text={comment.body} />
+            </span>
+          )}
+          {isDeleted && (
+            <span className="italic text-xp-muted/70">
+              <TextWithMentions text={comment.body} />
+            </span>
+          )}
         </p>
+        {!isDeleted && comment.gif_url && (
+          <GifDisplay gifUrl={comment.gif_url} />
+        )}
         <div className="flex items-center gap-3 mt-0.5">
           <span className="text-[10px] text-xp-muted">
             {timeAgo(comment.created_at)}
@@ -211,7 +244,7 @@ interface CommentThreadProps {
   outfitOwnerId: string;
   currentUsername: string;
   isReply?: boolean;
-  onReplySubmit: (parentId: string, body: string) => void;
+  onReplySubmit: (parentId: string, body: string, gifUrl?: string) => void;
   onDeleted: (commentId: string) => void;
 }
 
@@ -227,6 +260,8 @@ export default function CommentThread({
   const [showReplies, setShowReplies] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyText, setReplyText] = useState("");
+  const [replyGif, setReplyGif] = useState<string | null>(null);
+  const [showGifPicker, setShowGifPicker] = useState(false);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -242,9 +277,11 @@ export default function CommentThread({
   function handleReplySubmit(e: React.FormEvent) {
     e.preventDefault();
     const text = replyText.trim();
-    if (!text) return;
-    onReplySubmit(comment.id, text);
+    if (!text && !replyGif) return;
+    onReplySubmit(comment.id, text, replyGif || undefined);
     setReplyText("");
+    setReplyGif(null);
+    setShowGifPicker(false);
     setReplyOpen(false);
     queryClient.invalidateQueries({
       queryKey: qk.commentReplies(comment.id),
@@ -254,6 +291,8 @@ export default function CommentThread({
 
   function openReply() {
     setReplyOpen(true);
+    setReplyGif(null);
+    setShowGifPicker(false);
     setReplyText(`@${comment.username} `);
   }
 
@@ -317,30 +356,71 @@ export default function CommentThread({
       {replyOpen && (
         <form
           onSubmit={handleReplySubmit}
-          className="ml-7 mt-1 flex gap-1.5"
+          className="ml-7 mt-1 flex flex-col gap-1"
         >
-          <input
-            type="text"
-            value={replyText}
-            onChange={(e) => setReplyText(e.target.value)}
-            placeholder="Write a reply..."
-            autoFocus
-            className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
-          />
-          <button
-            type="submit"
-            disabled={!replyText.trim()}
-            className="btn-xp text-xs !px-2 !py-0.5 disabled:opacity-40"
-          >
-            Reply
-          </button>
-          <button
-            type="button"
-            onClick={() => setReplyOpen(false)}
-            className="text-xs text-xp-muted hover:underline"
-          >
-            Cancel
-          </button>
+          {replyGif && (
+            <div className="relative inline-block">
+              <img
+                src={replyGif}
+                alt="Selected GIF"
+                className="rounded border border-[#aca899] max-w-[140px] max-h-[100px] object-contain"
+              />
+              <button
+                type="button"
+                onClick={() => setReplyGif(null)}
+                className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#aca899] text-white text-[9px] flex items-center justify-center hover:bg-red-500"
+                aria-label="Remove GIF"
+              >
+                <svg className="w-2 h-2" viewBox="0 0 32 32">
+                  <path d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z" fill="currentColor"></path>
+                </svg>
+              </button>
+            </div>
+          )}
+          <div className="flex gap-1.5 relative">
+            <input
+              type="text"
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              placeholder="Write a reply..."
+              autoFocus
+              className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
+            />
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowGifPicker((v) => !v)}
+                className="btn-xp text-xs !px-2 !py-0.5"
+                title="Add GIF"
+                aria-label="Add GIF"
+              >
+                GIF
+              </button>
+              {showGifPicker && (
+                <GifPicker
+                  onSelect={(url) => {
+                    setReplyGif(url);
+                    setShowGifPicker(false);
+                  }}
+                  onClose={() => setShowGifPicker(false)}
+                />
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={!replyText.trim() && !replyGif}
+              className="btn-xp text-xs !px-2 !py-0.5 disabled:opacity-40"
+            >
+              Reply
+            </button>
+            <button
+              type="button"
+              onClick={() => setReplyOpen(false)}
+              className="text-xs text-xp-muted hover:underline"
+            >
+              Cancel
+            </button>
+          </div>
         </form>
       )}
     </div>

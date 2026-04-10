@@ -438,6 +438,7 @@ router.get("/comments/:id", async (req: Request, res: Response) => {
     oc.id,
     oc.user_id,
     oc.body,
+    oc.gif_url,
     oc.reply_count,
     oc.created_at,
     u.username,
@@ -472,6 +473,7 @@ router.get("/comments/:outfitId/replies/:commentId", async (req: Request, res: R
        oc.id,
        oc.user_id,
        oc.body,
+       oc.gif_url,
        oc.parent_id,
        oc.reply_count,
        oc.created_at,
@@ -506,6 +508,7 @@ router.get("/comment/:commentId", async (req: Request, res: Response) => {
        oc.user_id,
        oc.outfit_id,
        oc.body,
+       oc.gif_url,
        oc.parent_id,
        oc.reply_count,
        oc.created_at,
@@ -540,10 +543,10 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
   }
 
   const { id } = req.params;
-  const { body, parent_id } = req.body as { body?: string; parent_id?: string };
+  const { body, parent_id, gif_url } = req.body as { body?: string; parent_id?: string; gif_url?: string };
 
-  if (!body?.trim()) {
-    res.status(400).json({ error: "Comment body is required" });
+  if (!body?.trim() && !gif_url?.trim()) {
+    res.status(400).json({ error: "Comment body or GIF is required" });
     return;
   }
 
@@ -560,10 +563,10 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
   }
 
   const result = await pool.query(
-    `INSERT INTO outfit_comments (user_id, outfit_id, body, parent_id)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, body, parent_id, created_at, outfit_id`,
-    [user_id, id, body.trim(), parent_id || null],
+    `INSERT INTO outfit_comments (user_id, outfit_id, body, gif_url, parent_id)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, body, gif_url, parent_id, created_at, outfit_id`,
+    [user_id, id, body?.trim() || "", gif_url?.trim() || null, parent_id || null],
   );
 
   const comment = result.rows[0];
@@ -610,7 +613,9 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
   }
 
   // Parse @mentions and send notifications (excluding the author we already notified)
-  await parseMentionsAndNotify(body.trim(), user_id, id as string, comment.id as string, notifiedAuthorId);
+  if (body?.trim()) {
+    await parseMentionsAndNotify(body.trim(), user_id, id as string, comment.id as string, notifiedAuthorId);
+  }
 
   const userResult = await pool.query(
     `SELECT id AS user_id, username, COALESCE(avatar_thumbnail_data, avatar_data) AS avatar_data, avatar_thumbnail_key, avatar_key FROM users WHERE id = $1`,

@@ -14,6 +14,7 @@ import { getSocket } from "../api/socket";
 import profilePic from "../assets/profile_picture.webp";
 import CommentThread from "../components/ui/CommentThread";
 import TextWithMentions from "../components/ui/TextWithMentions";
+import GifPicker from "../components/ui/GifPicker";
 
 function resolveImageSrc(pathOrDataUrl?: string) {
   if (!pathOrDataUrl) return "";
@@ -30,6 +31,8 @@ export default function PostDetail() {
   const navigate = useNavigate();
 
   const [commentDraft, setCommentDraft] = useState("");
+  const [commentGif, setCommentGif] = useState<string | null>(null);
+  const [showGifPicker, setShowGifPicker] = useState(false);
 
   const { data: outfit, isLoading, error } = useQuery({
     queryKey: qk.outfitPost(id!),
@@ -87,13 +90,16 @@ export default function PostDetail() {
       outfit_id,
       body,
       parent_id,
+      gif_url,
     }: {
       outfit_id: string;
       body: string;
       parent_id?: string;
-    }) => createOutfitComment(outfit_id, body, parent_id),
+      gif_url?: string;
+    }) => createOutfitComment(outfit_id, body, parent_id, gif_url),
     onSuccess: () => {
       setCommentDraft("");
+      setCommentGif(null);
       queryClient.invalidateQueries({ queryKey: qk.comments(id!) });
       queryClient.invalidateQueries({ queryKey: qk.outfitPost(id!) });
     },
@@ -384,8 +390,8 @@ export default function PostDetail() {
                   outfitId={outfit.id}
                   outfitOwnerId={outfit.user_id}
                   currentUsername={username || ""}
-                  onReplySubmit={(parentId: string | undefined, body: string) =>
-                    commentMutation.mutate({ outfit_id: outfit.id, body, parent_id: parentId })
+                  onReplySubmit={(parentId: string | undefined, body: string, gifUrl?: string) =>
+                    commentMutation.mutate({ outfit_id: outfit.id, body, parent_id: parentId, gif_url: gifUrl })
                   }
                   onDeleted={() => {
                     queryClient.invalidateQueries({ queryKey: qk.comments(outfit.id) });
@@ -430,26 +436,67 @@ export default function PostDetail() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!commentDraft.trim()) return;
-                commentMutation.mutate({ outfit_id: outfit.id, body: commentDraft.trim() });
+                if (!commentDraft.trim() && !commentGif) return;
+                commentMutation.mutate({ outfit_id: outfit.id, body: commentDraft.trim(), gif_url: commentGif || undefined });
               }}
-              className="flex gap-2"
+              className="flex flex-col gap-2"
             >
-              <input
-                id="comment-input"
-                type="text"
-                placeholder="Add a comment..."
-                className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
-                value={commentDraft}
-                onChange={(e) => setCommentDraft(e.target.value)}
-              />
-              <button
-                type="submit"
-                disabled={!commentDraft.trim() || commentMutation.isPending}
-                className="btn-xp text-sm py-2 px-4 font-bold text-xp-blue disabled:opacity-50"
-              >
-                Post
-              </button>
+              {commentGif && (
+                <div className="relative inline-block">
+                  <img
+                    src={commentGif}
+                    alt="Selected GIF"
+                    className="rounded border border-[#aca899] max-w-[160px] max-h-[120px] object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCommentGif(null)}
+                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#aca899] text-white text-[9px] flex items-center justify-center hover:bg-red-500"
+                    aria-label="Remove GIF"
+                  >
+                    <svg className="w-2 h-2" viewBox="0 0 32 32">
+                      <path d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z" fill="currentColor"></path>
+                    </svg>
+                  </button>
+                </div>
+              )}
+              <div className="flex gap-2 relative">
+                <input
+                  id="comment-input"
+                  type="text"
+                  placeholder="Add a comment..."
+                  className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                />
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowGifPicker((v) => !v)}
+                    className="btn-xp text-sm py-1 px-3 font-bold"
+                    title="Add GIF"
+                    aria-label="Add GIF"
+                  >
+                    GIF
+                  </button>
+                  {showGifPicker && (
+                    <GifPicker
+                      onSelect={(url) => {
+                        setCommentGif(url);
+                        setShowGifPicker(false);
+                      }}
+                      onClose={() => setShowGifPicker(false)}
+                    />
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  disabled={(!commentDraft.trim() && !commentGif) || commentMutation.isPending}
+                  className="btn-xp text-sm py-2 px-4 font-bold text-xp-blue disabled:opacity-50"
+                >
+                  Post
+                </button>
+              </div>
             </form>
           </div>
         </div>

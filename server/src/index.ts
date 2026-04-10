@@ -232,6 +232,10 @@ async function runStartupMigrations() {
     );
   `);
   // --- END BACKFILL ---
+
+  // GIF comments support
+  await pool.query("ALTER TABLE outfit_comments ADD COLUMN IF NOT EXISTS gif_url TEXT");
+  await pool.query("ALTER TABLE outfit_comments ALTER COLUMN body SET DEFAULT ''");
 }
 
 async function runDatabaseNetworkPreflight() {

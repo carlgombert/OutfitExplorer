@@ -102,7 +102,8 @@ CREATE TABLE IF NOT EXISTS outfit_comments (
     id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     outfit_id   UUID        NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
     user_id     UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    body        TEXT        NOT NULL,
+    body        TEXT        NOT NULL DEFAULT '',
+    gif_url     TEXT,
     parent_id   UUID        REFERENCES outfit_comments(id) ON DELETE CASCADE,
     reply_count INT         NOT NULL DEFAULT 0,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()

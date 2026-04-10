@@ -14,6 +14,7 @@ import { getSocket } from "../api/socket";
 import profilePic from "../assets/profile_picture.webp";
 import CommentThread from "../components/ui/CommentThread";
 import TextWithMentions from "../components/ui/TextWithMentions";
+import GifPicker from "../components/ui/GifPicker";
 
 function resolveImageSrc(pathOrDataUrl?: string) {
   if (!pathOrDataUrl) return "";
@@ -33,6 +34,8 @@ export default function CommentDetail() {
   const navigate = useNavigate();
 
   const [commentDraft, setCommentDraft] = useState("");
+  const [commentGif, setCommentGif] = useState<string | null>(null);
+  const [showGifPicker, setShowGifPicker] = useState(false);
 
   const { data: comment, isLoading, error } = useQuery({
     queryKey: qk.comment(id!),
@@ -97,13 +100,16 @@ export default function CommentDetail() {
       outfit_id,
       body,
       parent_id,
+      gif_url,
     }: {
       outfit_id: string;
       body: string;
       parent_id?: string;
-    }) => createOutfitComment(outfit_id, body, parent_id),
+      gif_url?: string;
+    }) => createOutfitComment(outfit_id, body, parent_id, gif_url),
     onSuccess: (_data, variables) => {
       setCommentDraft("");
+      setCommentGif(null);
       // Invalidate the main comment and its replies
       queryClient.invalidateQueries({ queryKey: qk.comment(id!) });
       queryClient.invalidateQueries({ queryKey: qk.commentReplies(id!) });
@@ -242,9 +248,22 @@ export default function CommentDetail() {
                   </div>
                 )}
 
-                <p className="text-[17px] md:text-[20px] font-medium whitespace-pre-wrap leading-relaxed text-[#333]">
-                  <TextWithMentions text={comment.body || ""} />
-                </p>
+                {comment.body && (
+                  <p className="text-[17px] md:text-[20px] font-medium whitespace-pre-wrap leading-relaxed text-[#333]">
+                    <TextWithMentions text={comment.body} />
+                  </p>
+                )}
+                {comment.gif_url && (
+                  <div>
+                    <img
+                      src={comment.gif_url}
+                      alt="GIF"
+                      className="rounded border border-[#aca899] max-w-[260px] max-h-[260px] object-contain"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -262,8 +281,8 @@ export default function CommentDetail() {
                     outfitOwnerId={""} 
                     currentUsername={username || ""}
                     isReply={false}
-                    onReplySubmit={(parentId: string, body: string) =>
-                      commentMutation.mutate({ outfit_id: comment.outfit_id, body, parent_id: parentId })
+                    onReplySubmit={(parentId: string, body: string, gifUrl?: string) =>
+                      commentMutation.mutate({ outfit_id: comment.outfit_id, body, parent_id: parentId, gif_url: gifUrl })
                     }
                     onDeleted={() => {
                       queryClient.invalidateQueries({ queryKey: qk.commentReplies(id!) });
@@ -309,26 +328,67 @@ export default function CommentDetail() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!commentDraft.trim()) return;
-                commentMutation.mutate({ outfit_id: comment.outfit_id, body: commentDraft.trim(), parent_id: comment.id });
+                if (!commentDraft.trim() && !commentGif) return;
+                commentMutation.mutate({ outfit_id: comment.outfit_id, body: commentDraft.trim(), parent_id: comment.id, gif_url: commentGif || undefined });
               }}
-              className="flex gap-2"
+              className="flex flex-col gap-2"
             >
-              <input
-                id="comment-input"
-                type="text"
-                placeholder="Reply to this comment..."
-                className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
-                value={commentDraft}
-                onChange={(e) => setCommentDraft(e.target.value)}
-              />
-              <button
-                type="submit"
-                disabled={!commentDraft.trim() || commentMutation.isPending}
-                className="btn-xp text-sm py-2 px-4 font-bold text-xp-blue disabled:opacity-50"
-              >
-                Reply
-              </button>
+              {commentGif && (
+                <div className="relative inline-block">
+                  <img
+                    src={commentGif}
+                    alt="Selected GIF"
+                    className="rounded border border-[#aca899] max-w-[160px] max-h-[120px] object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCommentGif(null)}
+                    className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#aca899] text-white text-[9px] flex items-center justify-center hover:bg-red-500"
+                    aria-label="Remove GIF"
+                  >
+                    <svg className="w-2 h-2" viewBox="0 0 32 32">
+                      <path d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z" fill="currentColor"></path>
+                    </svg>
+                  </button>
+                </div>
+              )}
+              <div className="flex gap-2 relative">
+                <input
+                  id="comment-input"
+                  type="text"
+                  placeholder="Reply to this comment..."
+                  className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                />
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowGifPicker((v) => !v)}
+                    className="btn-xp text-sm py-1 px-3 font-bold"
+                    title="Add GIF"
+                    aria-label="Add GIF"
+                  >
+                    GIF
+                  </button>
+                  {showGifPicker && (
+                    <GifPicker
+                      onSelect={(url) => {
+                        setCommentGif(url);
+                        setShowGifPicker(false);
+                      }}
+                      onClose={() => setShowGifPicker(false)}
+                    />
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  disabled={(!commentDraft.trim() && !commentGif) || commentMutation.isPending}
+                  className="btn-xp text-sm py-2 px-4 font-bold text-xp-blue disabled:opacity-50"
+                >
+                  Reply
+                </button>
+              </div>
             </form>
           </div>
         </div>

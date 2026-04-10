@@ -21,8 +21,10 @@ import { useAuth } from "../context/useAuth";
 import { qk } from "../util/queryKeys";
 import CommentThread from "../components/ui/CommentThread";
 import TextWithMentions from "../components/ui/TextWithMentions";
+import GifPicker from "../components/ui/GifPicker";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { getSocket } from "../api/socket";
 import { getSocket } from "../api/socket";
 
 function resolveImageSrc(pathOrDataUrl?: string) {
@@ -37,7 +39,7 @@ interface FeedCommentSectionProps {
   outfitId: string;
   outfitOwnerId: string;
   currentUsername: string;
-  onReplySubmit: (outfitId: string, parentId: string, body: string) => void;
+  onReplySubmit: (outfitId: string, parentId: string, body: string, gifUrl?: string) => void;
   onDeleted: () => void;
 }
 
@@ -69,8 +71,8 @@ function FeedCommentSection({
           outfitId={outfitId}
           outfitOwnerId={outfitOwnerId}
           currentUsername={currentUsername}
-          onReplySubmit={(parentId, body) =>
-            onReplySubmit(outfitId, parentId, body)
+          onReplySubmit={(parentId, body, gifUrl) =>
+            onReplySubmit(outfitId, parentId, body, gifUrl)
           }
           onDeleted={onDeleted}
         />
@@ -244,9 +246,9 @@ export default function Feed() {
   });
 
   const createCommentMutation = useMutation({
-    mutationFn: ({ outfit_id, body, parent_id }: { outfit_id: string; body: string; parent_id?: string }) =>
-      createOutfitComment(outfit_id, body, parent_id),
-    onMutate: async ({ outfit_id, body, parent_id }) => {
+    mutationFn: ({ outfit_id, body, parent_id, gif_url }: { outfit_id: string; body: string; parent_id?: string; gif_url?: string }) =>
+      createOutfitComment(outfit_id, body, parent_id, gif_url),
+    onMutate: async ({ outfit_id, body, parent_id, gif_url }) => {
       // Optimistically update the comments query for this specific outfit
       const key = qk.comments(outfit_id);
       await queryClient.cancelQueries({ queryKey: key });
@@ -256,6 +258,7 @@ export default function Feed() {
         id: `optimistic-${Date.now()}`,
         outfit_id,
         body,
+        gif_url: gif_url || undefined,
         username: username || "you",
         likes_count: 0,
         liked_by_me: false,
@@ -305,6 +308,8 @@ export default function Feed() {
   });
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [gifDrafts, setGifDrafts] = useState<Record<string, string | null>>({});
+  const [showGifPickers, setShowGifPickers] = useState<Record<string, boolean>>({});
   const [expandedComments, setExpandedComments] = useState<
     Record<string, boolean>
   >({});
@@ -369,12 +374,15 @@ export default function Feed() {
       return;
     }
     const text = (drafts[postId] || "").trim();
-    if (!text) return;
-    createCommentMutation.mutate({ outfit_id: postId, body: text });
+    const gif = gifDrafts[postId] || undefined;
+    if (!text && !gif) return;
+    createCommentMutation.mutate({ outfit_id: postId, body: text, gif_url: gif });
+    setGifDrafts((prev) => ({ ...prev, [postId]: null }));
+    setShowGifPickers((prev) => ({ ...prev, [postId]: false }));
   }
 
-  function handleReplySubmit(outfitId: string, parentId: string, body: string) {
-    createCommentMutation.mutate({ outfit_id: outfitId, body, parent_id: parentId });
+  function handleReplySubmit(outfitId: string, parentId: string, body: string, gifUrl?: string) {
+    createCommentMutation.mutate({ outfit_id: outfitId, body, parent_id: parentId, gif_url: gifUrl });
   }
 
   return (
@@ -601,27 +609,77 @@ export default function Feed() {
                           e.preventDefault();
                           addComment(outfit.id);
                         }}
-                        className="flex gap-1.5 pt-1"
+                        className="flex flex-col gap-1 pt-1"
                       >
-                        <input
-                          type="text"
-                          value={drafts[outfit.id] || ""}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({
-                              ...prev,
-                              [outfit.id]: e.target.value,
-                            }))
-                          }
-                          placeholder="Add a comment..."
-                          className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!(drafts[outfit.id] || "").trim()}
-                          className="btn-xp text-xs !px-2 !py-0.5 disabled:opacity-40"
-                        >
-                          Post
-                        </button>
+                        {gifDrafts[outfit.id] && (
+                          <div className="relative inline-block">
+                            <img
+                              src={gifDrafts[outfit.id]!}
+                              alt="Selected GIF"
+                              className="rounded border border-[#aca899] max-w-[140px] max-h-[100px] object-contain"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setGifDrafts((prev) => ({ ...prev, [outfit.id]: null }))
+                              }
+                              className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#aca899] text-white text-[9px] flex items-center justify-center hover:bg-red-500"
+                              aria-label="Remove GIF"
+                            >
+                              <svg className="w-2 h-2" viewBox="0 0 32 32">
+                                <path d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z" fill="currentColor"></path>
+                              </svg>
+                            </button>
+                          </div>
+                        )}
+                        <div className="flex gap-1.5 relative">
+                          <input
+                            type="text"
+                            value={drafts[outfit.id] || ""}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({
+                                ...prev,
+                                [outfit.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Add a comment..."
+                            className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                          />
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowGifPickers((prev) => ({
+                                  ...prev,
+                                  [outfit.id]: !prev[outfit.id],
+                                }))
+                              }
+                              className="btn-xp text-xs !px-2 !py-0.5"
+                              title="Add GIF"
+                              aria-label="Add GIF"
+                            >
+                              GIF
+                            </button>
+                            {showGifPickers[outfit.id] && (
+                              <GifPicker
+                                onSelect={(url) => {
+                                  setGifDrafts((prev) => ({ ...prev, [outfit.id]: url }));
+                                  setShowGifPickers((prev) => ({ ...prev, [outfit.id]: false }));
+                                }}
+                                onClose={() =>
+                                  setShowGifPickers((prev) => ({ ...prev, [outfit.id]: false }))
+                                }
+                              />
+                            )}
+                          </div>
+                          <button
+                            type="submit"
+                            disabled={!(drafts[outfit.id] || "").trim() && !gifDrafts[outfit.id]}
+                            className="btn-xp text-xs !px-2 !py-0.5 disabled:opacity-40"
+                          >
+                            Post
+                          </button>
+                        </div>
                       </form>
                     </div>
                   )}

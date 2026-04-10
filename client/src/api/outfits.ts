@@ -27,6 +27,7 @@ export interface OutfitComment {
   id: string;
   outfit_id: string;
   body: string;
+  gif_url?: string;
   username: string;
   user_id?: string;
   avatar_data?: string;
@@ -214,11 +215,12 @@ export async function createOutfitComment(
   id: string,
   body: string,
   parentId?: string,
+  gifUrl?: string,
 ): Promise<OutfitComment> {
   const res = await apiFetch(`${API_BASE}/outfits/comment/${id}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
-    body: JSON.stringify({ body, parent_id: parentId || undefined }),
+    body: JSON.stringify({ body, parent_id: parentId || undefined, gif_url: gifUrl || undefined }),
   });
   if (!res.ok) throw new Error("Failed to create comment");
   return res.json();
