@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 
-const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY || "";
+const GIPHY_API_KEY = "uUhXjB4TQTNhr5NBGs2KC0yAZdmxmfCC";
 const GIPHY_SEARCH_URL = "https://api.giphy.com/v1/gifs/search";
 const GIPHY_TRENDING_URL = "https://api.giphy.com/v1/gifs/trending";
 const PAGE_SIZE = 18;

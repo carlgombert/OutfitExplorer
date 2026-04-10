@@ -43,9 +43,7 @@ function GifDisplay({ gifUrl }: { gifUrl: string }) {
 }
 
 function timeAgo(dateStr: string) {
-  const seconds = Math.floor(
-    (Date.now() - new Date(dateStr).getTime()) / 1000,
-  );
+  const seconds = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
   if (seconds < 60) return "just now";
   const mins = Math.floor(seconds / 60);
   if (mins < 60) return `${mins}m`;
@@ -77,11 +75,13 @@ function CommentRow({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const isDeleted = comment.body === '(deleted)';
+  const isDeleted = comment.body === "(deleted)";
+  const hasGif = !isDeleted && Boolean(comment.gif_url);
 
   // Can delete if: you wrote the comment, OR you own the outfit, AND it's not already deleted
   const canDelete =
-    !isDeleted && (comment.user_id === outfitOwnerId || comment.username === currentUsername);
+    !isDeleted &&
+    (comment.user_id === outfitOwnerId || comment.username === currentUsername);
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteOutfitComment(comment.id),
@@ -124,12 +124,12 @@ function CommentRow({
         }}
       />
       <div className="flex-1 min-w-0">
-        <p 
+        <p
           className="text-xs cursor-pointer hover:bg-black/5 rounded px-1 -mx-1 transition-colors"
           onClick={(e) => {
             const target = e.target as HTMLElement;
             // Only navigate if we didn't click an actual link (like a mention)
-            if (target.tagName !== 'A' && !target.closest('a')) {
+            if (target.tagName !== "A" && !target.closest("a")) {
               navigate(`/comment/${comment.id}`);
             }
           }}
@@ -180,33 +180,43 @@ function CommentRow({
         </div>
       </div>
 
-      <div className="flex flex-col items-center shrink-0 pr-1">
+      <div
+        className={`flex flex-col items-center shrink-0 pr-1 ${hasGif ? "self-center" : "self-start mt-0.5"}`}
+      >
         {!isDeleted && (
           <button
             onClick={() => likeMutation.mutate()}
-            className={`flex flex-col items-center gap-0.5 transition-transform active:scale-125 ${comment.liked_by_me ? 'text-red-500' : 'text-xp-muted hover:text-red-300'}`}
+            className={`flex flex-col items-center gap-0.5 transition-transform active:scale-125 ${comment.liked_by_me ? "text-red-500" : "text-xp-muted hover:text-xp-muted"}`}
           >
-          <span className="text-sm leading-none">
-            {comment.liked_by_me ? 
-            <svg className="w-2 h-2" viewBox="0 0 32 32">
-                    <path
-                      d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885"
-                      fill="red"
-                      stroke="black"
-                    ></path>
-                  </svg> : 
-                  <svg className="w-2 h-2 fill-none stroke-current" viewBox="0 0 32 32">
-                    <path strokeWidth="2" d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885z"></path>
-                  </svg> }
-          </span>
-          {comment.likes_count > 0 && (
-            <span className="text-[9px] font-medium text-xp-muted">
-              {comment.likes_count}
+            <span className="text-sm leading-none">
+              {comment.liked_by_me ? (
+                <svg className="w-3 h-3" viewBox="0 0 32 32">
+                  <path
+                    d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885"
+                    fill="red"
+                    stroke="black"
+                  ></path>
+                </svg>
+              ) : (
+                <svg
+                  className="w-3 h-3 fill-none stroke-current"
+                  viewBox="0 0 32 32"
+                >
+                  <path
+                    strokeWidth="2"
+                    d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885z"
+                  ></path>
+                </svg>
+              )}
             </span>
-          )}
-        </button>
-      )}
-    </div>
+            {comment.likes_count > 0 && (
+              <span className="text-[9px] font-medium text-xp-muted">
+                {comment.likes_count}
+              </span>
+            )}
+          </button>
+        )}
+      </div>
 
       {/* Three-dot menu */}
       {canDelete && (
@@ -372,7 +382,10 @@ export default function CommentThread({
                 aria-label="Remove GIF"
               >
                 <svg className="w-2 h-2" viewBox="0 0 32 32">
-                  <path d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z" fill="currentColor"></path>
+                  <path
+                    d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z"
+                    fill="currentColor"
+                  ></path>
                 </svg>
               </button>
             </div>
