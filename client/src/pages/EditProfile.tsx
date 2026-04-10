@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import { useHints } from "../context/HintsContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchUserProfile, updateUserProfile } from "../api/auth";
 import Cropper from "react-easy-crop";
@@ -53,6 +54,7 @@ export default function EditProfile() {
   const navigate = useNavigate();
   const { logout, setUsername: setAuthUsername } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const { hintsEnabled, toggleHints } = useHints();
   const queryClient = useQueryClient();
 
   // Fetch profile data
@@ -252,6 +254,29 @@ export default function EditProfile() {
             <span
               className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
                 isDark ? "translate-x-5" : ""
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Show Hints toggle */}
+        <div className="flex items-center justify-between gap-3 py-1">
+          <div className="flex flex-col">
+            <span className="text-xs font-semibold">Show Hints</span>
+            <span className="text-[11px] text-xp-muted text-left">
+              Display contextual tips throughout the app
+            </span>
+          </div>
+          <button
+            onClick={toggleHints}
+            className={`relative w-10 h-5 rounded-full transition-colors ${
+              hintsEnabled ? "bg-xp-blue" : "bg-[#aca899]"
+            }`}
+            aria-pressed={hintsEnabled}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                hintsEnabled ? "translate-x-5" : ""
               }`}
             />
           </button>

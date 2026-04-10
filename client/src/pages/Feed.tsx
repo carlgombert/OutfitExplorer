@@ -21,6 +21,7 @@ import { useAuth } from "../context/useAuth";
 import { qk } from "../util/queryKeys";
 import CommentThread from "../components/ui/CommentThread";
 import TextWithMentions from "../components/ui/TextWithMentions";
+import HintBanner from "../components/HintBanner";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getSocket } from "../api/socket";
@@ -388,6 +389,11 @@ export default function Feed() {
           {isThreadFormOpen ? "Cancel" : "+ New Thread"}
         </button>
       </div>
+
+      <HintBanner
+        hintId="feed-intro"
+        message="Like and comment on friends' outfits. Use '+ New Thread' to share a text update. Scroll down to load more posts."
+      />
 
       {newPostsCount > 0 && (
         <div className="flex justify-center sticky top-2 z-20">
