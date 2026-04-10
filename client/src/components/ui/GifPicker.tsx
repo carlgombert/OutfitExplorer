@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 
-const GIPHY_API_KEY =
-  import.meta.env.VITE_GIPHY_API_KEY || "dc6zaTOxFJmzC";
+const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY || "";
 const GIPHY_SEARCH_URL = "https://api.giphy.com/v1/gifs/search";
 const GIPHY_TRENDING_URL = "https://api.giphy.com/v1/gifs/trending";
 const PAGE_SIZE = 18;
@@ -32,6 +31,11 @@ export default function GifPicker({ onSelect, onClose }: GifPickerProps) {
   async function loadGifs(searchQuery: string) {
     setLoading(true);
     try {
+      if (!GIPHY_API_KEY) {
+        setGifs([]);
+        return;
+      }
+
       const params = new URLSearchParams({
         api_key: GIPHY_API_KEY,
         limit: String(PAGE_SIZE),
@@ -69,7 +73,10 @@ export default function GifPicker({ onSelect, onClose }: GifPickerProps) {
   // Close on outside click
   useEffect(() => {
     function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
         onClose();
       }
     }
@@ -125,16 +132,24 @@ export default function GifPicker({ onSelect, onClose }: GifPickerProps) {
             ))}
           </div>
         ) : gifs.length === 0 ? (
-          <p className="text-xs text-xp-muted text-center py-6">No GIFs found</p>
+          <p className="text-xs text-xp-muted text-center py-6">
+            No GIFs found
+          </p>
         ) : (
           <div className="grid grid-cols-3 gap-1">
             {gifs.map((gif) => {
-              const src = gif.images.fixed_height_small?.url || gif.images.fixed_height?.url;
+              const src =
+                gif.images.fixed_height_small?.url ||
+                gif.images.fixed_height?.url;
               const isLoaded = loadedIds.has(gif.id);
               return (
                 <button
                   key={gif.id}
-                  onClick={() => onSelect(gif.images.fixed_height?.url || gif.images.original?.url)}
+                  onClick={() =>
+                    onSelect(
+                      gif.images.fixed_height?.url || gif.images.original?.url,
+                    )
+                  }
                   className="relative aspect-square rounded overflow-hidden border border-transparent hover:border-xp-blue focus:outline-none focus:border-xp-blue bg-[#ece9d8] group"
                   title={gif.title}
                   aria-label={gif.title}
