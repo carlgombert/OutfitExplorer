@@ -2,7 +2,7 @@
 FROM node:20-slim AS server-build
 WORKDIR /app/server
 COPY server/package*.json ./
-RUN npm ci
+RUN npm ci && npm cache clean --force
 COPY server/ ./
 RUN npm run build
 
@@ -10,7 +10,7 @@ RUN npm run build
 FROM node:20-slim AS client-build
 WORKDIR /app/client
 COPY client/package*.json ./
-RUN npm install --no-audit --no-fund
+RUN npm install --no-audit --no-fund && npm cache clean --force
 COPY client/ ./
 RUN npm run build
 
@@ -21,7 +21,7 @@ ENV NODE_ENV=production
 
 # Copy built server
 COPY --from=server-build /app/server/package*.json ./server/
-RUN cd server && npm ci --omit=dev
+RUN cd server && npm ci --omit=dev && npm cache clean --force
 COPY --from=server-build /app/server/dist ./server/dist
 
 # Copy built client

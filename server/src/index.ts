@@ -13,6 +13,7 @@ import itemsRouter from "./routes/items";
 import outfitsRouter from "./routes/outfits";
 import friendshipRouter from "./routes/friendship";
 import messagesRouter from "./routes/messages";
+import notificationsRouter from "./routes/notifications";
 import { closeCache, initCache } from "./util/cache";
 
 const app = express();
@@ -46,6 +47,16 @@ io.on("connection", (socket) => {
   userSockets.set(userId, socket.id);
   console.log("User connected:", userId, socket.id);
 
+  socket.on("join_outfit", (outfitId: string) => {
+    socket.join(`outfit:${outfitId}`);
+    console.log(`User ${userId} joined room outfit:${outfitId}`);
+  });
+
+  socket.on("leave_outfit", (outfitId: string) => {
+    socket.leave(`outfit:${outfitId}`);
+    console.log(`User ${userId} left room outfit:${outfitId}`);
+  });
+
   socket.on("disconnect", () => {
     userSockets.delete(userId);
     console.log("User disconnected:", userId);
@@ -70,6 +81,7 @@ app.use("/api/items", itemsRouter);
 app.use("/api/outfits", outfitsRouter);
 app.use("/api/friendship", friendshipRouter);
 app.use("/api/messages", messagesRouter);
+app.use("/api/notifications", notificationsRouter);
 
 const clientPath = path.join(__dirname, "../../client/dist");
 app.use(express.static(clientPath));
@@ -102,6 +114,124 @@ async function runStartupMigrations() {
     "ALTER TABLE messages ADD COLUMN IF NOT EXISTS is_read BOOLEAN NOT NULL DEFAULT FALSE",
   );
   await pool.query("ALTER TABLE messages ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ");
+
+  // Comment replies & notifications
+  await pool.query(
+    "ALTER TABLE outfit_comments ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES outfit_comments(id) ON DELETE CASCADE",
+  );
+  await pool.query(
+    "ALTER TABLE outfit_comments ADD COLUMN IF NOT EXISTS reply_count INT NOT NULL DEFAULT 0",
+  );
+  await pool.query(
+    "CREATE INDEX IF NOT EXISTS idx_outfit_comments_parent ON outfit_comments(parent_id)",
+  );
+
+  await pool.query(`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS body TEXT`);
+  await pool.query(`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS is_thread BOOLEAN DEFAULT FALSE`);
+  await pool.query(`ALTER TABLE outfits ALTER COLUMN name DROP NOT NULL`);
+
+  // Check if old notifications table exists without recipient_id
+  const checkCol = await pool.query(
+    `SELECT column_name FROM information_schema.columns WHERE table_name='notifications' AND column_name='recipient_id'`
+  );
+  const tableExists = await pool.query(
+    `SELECT table_name FROM information_schema.tables WHERE table_name='notifications'`
+  );
+  if (tableExists.rows.length > 0 && checkCol.rows.length === 0) {
+    console.log("Dropping old notifications table due to schema change...");
+    await pool.query("DROP TABLE notifications CASCADE");
+  }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS notifications (
+      id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+      recipient_id UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      actor_id     UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      type         VARCHAR(20) NOT NULL
+                       CHECK (type IN ('comment','reply','mention','like','friend_request','friend_accepted')),
+      outfit_id    UUID        REFERENCES outfits(id) ON DELETE CASCADE,
+      comment_id   UUID        REFERENCES outfit_comments(id) ON DELETE CASCADE,
+      is_read      BOOLEAN     NOT NULL DEFAULT FALSE,
+      created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(
+    "CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_id, created_at DESC)",
+  );
+  await pool.query(
+    "CREATE INDEX IF NOT EXISTS idx_notifications_unread ON notifications(recipient_id, is_read) WHERE is_read = FALSE",
+  );
+  
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS comment_likes (
+      user_id     UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      comment_id  UUID        NOT NULL REFERENCES outfit_comments(id) ON DELETE CASCADE,
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_id, comment_id)
+    )
+  `);
+  await pool.query("CREATE INDEX IF NOT EXISTS idx_comment_likes_comment ON comment_likes(comment_id)");
+
+  // --- BEGIN BACKFILL ---
+  // 1. Backfill 'like' notifications
+  await pool.query(`
+    INSERT INTO notifications (recipient_id, actor_id, type, outfit_id, created_at, is_read)
+    SELECT o.user_id, ol.user_id, 'like', ol.outfit_id, ol.created_at, TRUE
+    FROM outfit_likes ol
+    JOIN outfits o ON o.id = ol.outfit_id
+    WHERE ol.user_id != o.user_id
+      AND NOT EXISTS (
+        SELECT 1 FROM notifications n
+        WHERE n.recipient_id = o.user_id AND n.actor_id = ol.user_id AND n.type = 'like' AND n.outfit_id = ol.outfit_id
+      );
+  `);
+
+  // 2. Backfill 'comment' notifications (parent_id IS NULL)
+  await pool.query(`
+    INSERT INTO notifications (recipient_id, actor_id, type, outfit_id, comment_id, created_at, is_read)
+    SELECT o.user_id, oc.user_id, 'comment', oc.outfit_id, oc.id, oc.created_at, TRUE
+    FROM outfit_comments oc
+    JOIN outfits o ON o.id = oc.outfit_id
+    WHERE oc.parent_id IS NULL AND oc.user_id != o.user_id
+      AND NOT EXISTS (
+        SELECT 1 FROM notifications n
+        WHERE n.recipient_id = o.user_id AND n.actor_id = oc.user_id AND n.type = 'comment' AND n.comment_id = oc.id
+      );
+  `);
+
+  // 3. Backfill 'reply' notifications (parent_id IS NOT NULL)
+  await pool.query(`
+    INSERT INTO notifications (recipient_id, actor_id, type, outfit_id, comment_id, created_at, is_read)
+    SELECT parent_c.user_id, oc.user_id, 'reply', oc.outfit_id, oc.id, oc.created_at, TRUE
+    FROM outfit_comments oc
+    JOIN outfit_comments parent_c ON parent_c.id = oc.parent_id
+    WHERE oc.parent_id IS NOT NULL AND oc.user_id != parent_c.user_id
+        AND NOT EXISTS (
+        SELECT 1 FROM notifications n
+        WHERE n.recipient_id = parent_c.user_id AND n.actor_id = oc.user_id AND n.type = 'reply' AND n.comment_id = oc.id
+      );
+  `);
+
+  // 4. Backfill 'friend_request' and 'friend_accepted'
+  await pool.query(`
+    INSERT INTO notifications (recipient_id, actor_id, type, created_at, is_read)
+    SELECT addressee_id, requester_id, 'friend_request', created_at, TRUE
+    FROM friendships
+    WHERE NOT EXISTS (
+      SELECT 1 FROM notifications n
+      WHERE n.recipient_id = friendships.addressee_id AND n.actor_id = friendships.requester_id AND n.type = 'friend_request'
+    );
+  `);
+  await pool.query(`
+    INSERT INTO notifications (recipient_id, actor_id, type, created_at, is_read)
+    SELECT requester_id, addressee_id, 'friend_accepted', updated_at, TRUE
+    FROM friendships
+    WHERE status = 'accepted' AND NOT EXISTS (
+      SELECT 1 FROM notifications n
+      WHERE n.recipient_id = friendships.requester_id AND n.actor_id = friendships.addressee_id AND n.type = 'friend_accepted'
+    );
+  `);
+  // --- END BACKFILL ---
 }
 
 async function runDatabaseNetworkPreflight() {

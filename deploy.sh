@@ -6,6 +6,9 @@ DOCKER_USER="carlgombert"
 IMAGE_NAME="wardrobe-app"
 # ---------------------
 
+echo "Cleaning up old Docker resources..."
+docker system prune -f
+
 echo "Deploying latest image..."
 
 # Ensure production env is active for compose env_file: .env

@@ -7,7 +7,9 @@ const API_BASE = import.meta.env.PROD ? "/api" : "http://localhost:3000/api";
 
 export interface Outfit {
   id: string;
-  name: string;
+  name?: string;
+  body?: string;
+  is_thread?: boolean;
   items: ClothingItem[];
   username?: string;
   avatar_data?: string;
@@ -23,14 +25,22 @@ export interface OutfitLike {
 
 export interface OutfitComment {
   id: string;
+  outfit_id: string;
   body: string;
   username: string;
+  user_id?: string;
   avatar_data?: string;
   avatar_thumbnail_key?: string;
+  parent_id?: string;
+  parent_username?: string;
+  reply_count?: number;
+  likes_count: number;
+  liked_by_me: boolean;
   created_at: string;
 }
 
 export interface FeedOutfit extends Outfit {
+  user_id: string;
   likes_count: number;
   liked_by_me: boolean;
   comments_count: number;
@@ -99,6 +109,14 @@ export async function fetchOutfit(id: string): Promise<Outfit> {
   return res.json();
 }
 
+export async function fetchOutfitPost(id: string): Promise<FeedOutfit> {
+  const res = await apiFetch(`${API_BASE}/outfits/${id}/post`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch outfit post");
+  return res.json();
+}
+
 export async function fetchOutfitLikes(id: string): Promise<OutfitLike[]> {
   const res = await fetch(`${API_BASE}/outfits/likes/${id}`, {
     headers: authHeaders(),
@@ -120,12 +138,35 @@ export async function createOutfit(
   return res.json();
 }
 
+export async function createThread(body: string): Promise<FeedOutfit> {
+  const res = await apiFetch(`${API_BASE}/outfits`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ body, is_thread: true }),
+  });
+  if (!res.ok) throw new Error("Failed to create thread");
+  return res.json();
+}
+
 export async function deleteOutfit(id: string): Promise<void> {
   const res = await apiFetch(`${API_BASE}/outfits/${id}`, {
     method: "DELETE",
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Failed to delete outfit");
+}
+
+export async function updateOutfit(
+  id: string,
+  updates: { name?: string; items?: string[] },
+): Promise<Outfit> {
+  const res = await apiFetch(`${API_BASE}/outfits/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(updates),
+  });
+  if (!res.ok) throw new Error("Failed to update outfit");
+  return res.json();
 }
 
 export async function fetchUserOutfits(userId: string): Promise<Outfit[]> {
@@ -157,15 +198,57 @@ export async function fetchOutfitComments(
   return res.json();
 }
 
+export async function fetchCommentReplies(
+  outfitId: string,
+  commentId: string,
+): Promise<OutfitComment[]> {
+  const res = await apiFetch(
+    `${API_BASE}/outfits/comments/${outfitId}/replies/${commentId}`,
+    { headers: authHeaders() },
+  );
+  if (!res.ok) throw new Error("Failed to fetch replies");
+  return res.json();
+}
+
 export async function createOutfitComment(
   id: string,
   body: string,
+  parentId?: string,
 ): Promise<OutfitComment> {
   const res = await apiFetch(`${API_BASE}/outfits/comment/${id}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
-    body: JSON.stringify({ body }),
+    body: JSON.stringify({ body, parent_id: parentId || undefined }),
   });
   if (!res.ok) throw new Error("Failed to create comment");
+  return res.json();
+}
+
+export async function deleteOutfitComment(
+  commentId: string,
+): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/outfits/comment/${commentId}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to delete comment");
+}
+
+export async function fetchComment(id: string): Promise<OutfitComment> {
+  const res = await apiFetch(`${API_BASE}/outfits/comment/${id}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch comment");
+  return res.json();
+}
+
+export async function createCommentLike(
+  id: string,
+): Promise<{ liked: boolean }> {
+  const res = await apiFetch(`${API_BASE}/outfits/comment/${id}/like`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to toggle comment like");
   return res.json();
 }

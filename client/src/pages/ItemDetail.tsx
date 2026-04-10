@@ -1,7 +1,10 @@
+import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchItem, deleteItem } from "../api/items";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fetchItem, deleteItem, updateItem } from "../api/items";
 import { useAuth } from "../context/useAuth";
+
+const CATEGORIES = ["Tops", "Bottoms", "Shoes", "Accessories"];
 
 export default function ItemDetail() {
   const { id } = useParams<{ id: string }>();
@@ -23,15 +26,60 @@ export default function ItemDetail() {
 
   const isOwner = item && currentUsername === item.owner_username;
 
+  const [editing, setEditing] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+
+  useEffect(() => {
+    if (item) {
+      setEditName(item.name);
+      setEditCategory(item.category);
+    }
+  }, [item]);
+
+  const updateMutation = useMutation({
+    mutationFn: (updates: { name?: string; category?: string }) =>
+      updateItem(id!, updates),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["item", id], updated);
+      queryClient.invalidateQueries({ queryKey: ["items"] });
+      setEditing(false);
+    },
+  });
+
+  function handleSave() {
+    const updates: { 
+      name?: string; 
+      category?: string;
+    } = {};
+    
+    if (editName.trim() && editName.trim() !== item?.name)
+      updates.name = editName.trim();
+    if (editCategory !== item?.category) updates.category = editCategory;
+
+    if (Object.keys(updates).length === 0) {
+      setEditing(false);
+      return;
+    }
+    updateMutation.mutate(updates);
+  }
+
+  function handleCancel() {
+    if (item) {
+      setEditName(item.name);
+      setEditCategory(item.category);
+    }
+    setEditing(false);
+  }
+
   const handleDelete = async () => {
     if (!item || !isOwner) return;
     if (!window.confirm("Are you sure you want to delete this item?")) return;
-
     try {
       await deleteItem(item.id);
       queryClient.invalidateQueries({ queryKey: ["items"] });
       navigate("/closet");
-    } catch (err) {
+    } catch {
       alert("Failed to delete item");
     }
   };
@@ -71,21 +119,79 @@ export default function ItemDetail() {
         <button onClick={() => navigate(-1)} className="btn-xp text-xs">
           &larr; Back
         </button>
-        {isOwner && (
-          <button
-            onClick={handleDelete}
-            className="btn-xp text-xs text-red-600 font-bold"
-          >
-            Delete Item
-          </button>
+        {isOwner && !editing && (
+          <div className="flex gap-2">
+            <button
+              onClick={() => setEditing(true)}
+              className="btn-xp text-xs"
+            >
+              Edit
+            </button>
+            <button
+              onClick={handleDelete}
+              className="btn-xp text-xs text-red-600 font-bold"
+            >
+              Delete
+            </button>
+          </div>
         )}
       </div>
 
       <div className="xp-card p-4 text-center">
-        <h1 className="text-lg font-bold">{item.name}</h1>
-        <p className="text-xs text-xp-muted mt-1">
-          {item.category} • {new Date(item.created_at).toLocaleDateString()}
-        </p>
+        {editing ? (
+          <div className="space-y-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-left">Name</label>
+              <input
+                type="text"
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-left">Category</label>
+              <div className="flex gap-1.5 flex-wrap">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setEditCategory(cat)}
+                    className={
+                      editCategory === cat ? "xp-tab xp-tab-active" : "xp-tab"
+                    }
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {updateMutation.isError && (
+              <p className="text-xs text-red-600 font-semibold">
+                Failed to save changes.
+              </p>
+            )}
+            <div className="flex gap-2 justify-center">
+              <button
+                onClick={handleSave}
+                disabled={updateMutation.isPending}
+                className="btn-xp-green disabled:opacity-50"
+              >
+                {updateMutation.isPending ? "Saving…" : "Save"}
+              </button>
+              <button onClick={handleCancel} className="btn-xp">
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <h1 className="text-lg font-bold">{item.name}</h1>
+            <p className="text-xs text-xp-muted mt-1">
+              {item.category} •{" "}
+              {new Date(item.created_at).toLocaleDateString()}
+            </p>
+          </>
+        )}
       </div>
 
       <div className="xp-card p-3">

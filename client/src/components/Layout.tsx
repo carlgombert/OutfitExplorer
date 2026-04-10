@@ -3,6 +3,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import { fetchConversations } from "../api/messages";
+import { fetchUnreadCount } from "../api/notifications";
 import { qk } from "../util/queryKeys";
 import closetIcon from "../assets/closet.svg";
 import friendsIcon from "../assets/friends.svg";
@@ -12,6 +13,7 @@ import messageIcon from "../assets/message.svg";
 import networkIcon from "../assets/network.svg";
 import helpIcon from "../assets/help.svg";
 import hangerIcon from "../assets/hanger.svg";
+import alertIcon from "../assets/alert.svg";
 import logo from "../assets/logo.png";
 
 export default function Layout() {
@@ -36,18 +38,21 @@ export default function Layout() {
     [conversations],
   );
 
+  const { data: notifUnread } = useQuery({
+    queryKey: qk.notificationsUnread(),
+    queryFn: fetchUnreadCount,
+    staleTime: 5_000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: 30_000,
+  });
+  const unreadNotifCount = notifUnread?.count ?? 0;
+
   const links = [
     { to: "/closet", label: "/closet", icon: closetIcon },
     { to: "/outfits", label: "/outfits", icon: hangerIcon },
     { to: "/feed", label: "/feed", icon: networkIcon },
-    /*
-    Add in future updates
-    { to: '/', label: '/home', icon: '🏠' },
-    { to: '/feed', label: '/feed', icon: '📰' },
-    { to: '/messages', label: '/messages', icon: '💬' },
-    { to: '/add-friends', label: '/add friends', icon: '➕' },
-    { to: '/alerts', label: '/alerts', icon: '🔔' },
-    */
+    { to: "/notifications", label: "/notifications", icon: alertIcon },
     { to: "/friends", label: "/friends", icon: friendsIcon },
     { to: "/messages", label: "/messages", icon: messageIcon },
     { to: "/user/" + (username || ""), label: "/profile", icon: profileIcon },
@@ -71,6 +76,7 @@ export default function Layout() {
           <nav className="hidden md:flex md:flex-col gap-1 bg-xp-panel md:border-r border-[#aca899] md:py-3 md:px-3 md:w-40 shrink-0">
             {links.map(({ to, label }) => {
               const isMessagesLink = to === "/messages";
+              const isNotificationsLink = to === "/notifications";
 
               return (
                 <NavLink
@@ -84,6 +90,11 @@ export default function Layout() {
                   {isMessagesLink && unreadMessageCount > 0 && (
                     <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
                       {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
+                    </span>
+                  )}
+                  {isNotificationsLink && unreadNotifCount > 0 && (
+                    <span className="absolute top-1 right-1 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                      {unreadNotifCount > 99 ? "99+" : unreadNotifCount}
                     </span>
                   )}
                 </NavLink>
@@ -100,19 +111,27 @@ export default function Layout() {
 
       {/* ── Mobile bottom nav bar ── */}
       <div className="md:hidden fixed bottom-0 inset-x-0 z-40 xp-footer bg-gradient-to-r from-[#1f5dab] via-[#3280e0] to-[#1f5dab] border-t border-[#003c74] flex items-center justify-around px-1 py-1.5 safe-bottom">
-        {links.slice(0, 4).map(({ to, label, icon }) => (
+        {links.slice(0, 4).map(({ to, label, icon }) => {
+          const isNotificationsLink = to === "/notifications";
+          return (
           <NavLink
             key={to}
             to={to}
             onClick={() => setMobileMenuOpen(false)}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${isActive ? "bg-white/20" : ""}`
+              `relative flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${isActive ? "bg-white/20" : ""}`
             }
           >
+            {isNotificationsLink && unreadNotifCount > 0 && (
+              <span className="absolute top-0 right-0 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                {unreadNotifCount > 99 ? "99+" : unreadNotifCount}
+              </span>
+            )}
             <img src={icon} alt="" className="w-5 h-5 brightness-0 invert" />
             <span>{label.replaceAll("/", "")}</span>
           </NavLink>
-        ))}
+          );
+        })}
         {/* More button */}
         <button
           onClick={() => setMobileMenuOpen((o) => !o)}
@@ -140,6 +159,7 @@ export default function Layout() {
           >
             {links.slice(4).map(({ to, label, icon }) => {
               const isMessagesLink = to === "/messages";
+              const isNotificationsLink = to === "/notifications";
 
               return (
                 <NavLink
@@ -153,6 +173,11 @@ export default function Layout() {
                   {isMessagesLink && unreadMessageCount > 0 && (
                     <span className="absolute top-1 right-3 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
                       {unreadMessageCount > 99 ? "99+" : unreadMessageCount}
+                    </span>
+                  )}
+                  {isNotificationsLink && unreadNotifCount > 0 && (
+                    <span className="absolute top-1 right-3 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                      {unreadNotifCount > 99 ? "99+" : unreadNotifCount}
                     </span>
                   )}
                   <img src={icon} alt="" className="w-5 h-5" />

@@ -4,6 +4,7 @@ import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
 import { applyAvatarUrl } from "../util/mapping";
 import { logError } from "../util/logger";
+import { createNotification } from "../util/notifications";
 
 const router = Router();
 const FRIENDS_CACHE_TTL_SECONDS = 30;
@@ -36,6 +37,8 @@ router.post("/request/:username", async (req: Request, res: Response) => {
     await deleteCacheByPrefix(`friendship:alerts:${addressee_id}`);
     await deleteCacheByPrefix(`friendship:status:${user_id}:`);
     await deleteCacheByPrefix(`friendship:status:${addressee_id}:`);
+
+    await createNotification(addressee_id, user_id, "friend_request");
 
     res.status(201).json(result.rows[0] || { status: "pending" });
   } catch (err) {
@@ -80,6 +83,8 @@ router.post("/accept/:username", async (req: Request, res: Response) => {
       deleteCacheByPrefix(`friendship:status:${requester_id}:`),
       deleteCacheByPrefix("outfits:friends:"),
     ]);
+
+    await createNotification(requester_id, user_id, "friend_accepted");
 
     res.status(201).json(result.rows[0]);
   } catch (err) {

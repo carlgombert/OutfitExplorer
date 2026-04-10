@@ -263,7 +263,8 @@ export default function Messages() {
   });
 
   const markReadMutation = useMutation({
-    mutationFn: (conversationId: string) => markConversationRead(conversationId),
+    mutationFn: (conversationId: string) =>
+      markConversationRead(conversationId),
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: CONVERSATIONS_QUERY_KEY });
     },
@@ -274,10 +275,12 @@ export default function Messages() {
     if (activeConvo.id.startsWith("friend-")) return;
     if (!activeConvo.unread_count) return;
 
-    queryClient.setQueryData<Conversation[]>(CONVERSATIONS_QUERY_KEY, (prev = []) =>
-      prev.map((convo) =>
-        convo.id === activeConvo.id ? { ...convo, unread_count: 0 } : convo,
-      ),
+    queryClient.setQueryData<Conversation[]>(
+      CONVERSATIONS_QUERY_KEY,
+      (prev = []) =>
+        prev.map((convo) =>
+          convo.id === activeConvo.id ? { ...convo, unread_count: 0 } : convo,
+        ),
     );
 
     markReadMutation.mutate(activeConvo.id);

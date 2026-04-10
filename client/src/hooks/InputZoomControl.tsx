@@ -14,6 +14,7 @@ export const inputZoomControl = (): void => {
     
     const handleFocus = (e: FocusEvent): void => {
       const target = e.target as HTMLElement;
+      if (!target || typeof target.matches !== 'function') return;
       
       if (target.matches('input, textarea, select') && !isInputFocused) {
         isInputFocused = true;
@@ -29,6 +30,7 @@ export const inputZoomControl = (): void => {
     
     const handleBlur = (e: FocusEvent): void => {
       const target = e.target as HTMLElement;
+      if (!target || typeof target.matches !== 'function') return;
       
       if (target.matches('input, textarea, select') && isInputFocused) {
         isInputFocused = false;

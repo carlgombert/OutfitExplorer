@@ -1,7 +1,8 @@
+/*
 import "dotenv/config";
 import { Pool } from "pg";
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import { Jimp } from "jimp";
+import { Jimp } from "jimp-compact";
 import { Readable } from "stream";
 
 const ITEM_THUMB_SIZE = 400;
@@ -72,8 +73,8 @@ async function uploadBuffer(key: string, body: Buffer, contentType: string): Pro
 
 async function generateThumbnail(sourceBuffer: Buffer, size: number): Promise<Buffer> {
   const image = await Jimp.read(sourceBuffer);
-  image.cover({ w: size, h: size });
-  return image.getBuffer("image/jpeg", { quality: 80 });
+  image.resize({ w: size, h: size });
+  return image.quality(80).getBufferAsync("image/jpeg" as any);
 }
 
 async function getSourceBuffer(
@@ -232,3 +233,5 @@ run().catch(async (e) => {
   await pool.end();
   process.exit(1);
 });
+
+*/

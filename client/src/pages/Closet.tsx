@@ -5,8 +5,10 @@ import type { Area } from 'react-easy-crop'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchItems, createItem, deleteItem } from '../api/items'
 import { loadModel, classifyImage } from '../util/classifier'
+import BatchUpload from './BatchUpload'
 import searchIcon from '../assets/search.svg'
 import pictureIcon from '../assets/picture.svg'
+import boxIcon from '../assets/box.svg'
 
 
 const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Shoes', 'Accessories']
@@ -67,6 +69,7 @@ export default function Closet() {
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
   const perPage = 20
+  const [batchMode, setBatchMode] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -155,7 +158,7 @@ export default function Closet() {
         itemName.trim() || `Item ${items.length + 1}`,
         itemCategory,
         croppedSrc,
-        thumbnail,
+        thumbnail
       )
       queryClient.invalidateQueries({ queryKey: ['items'] })
       resetAddForm()
@@ -173,6 +176,19 @@ export default function Closet() {
     setCropping(false)
     setSaving('')
     setClassifying(false)
+  }
+
+  /* ── Batch Upload View ── */
+  if (batchMode) {
+    return (
+      <BatchUpload
+        existingCount={data?.totalItems || 0}
+        onDone={() => {
+          setBatchMode(false)
+          queryClient.invalidateQueries({ queryKey: ['items'] })
+        }}
+      />
+    )
   }
 
   /* ── Add Item View ── */
@@ -326,9 +342,15 @@ export default function Closet() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-lg font-bold">My Closet</h1>
-        <button onClick={() => setAdding(true)} className="btn-xp-green">
-          + Add Item
-        </button>
+        <div className="flex gap-2">
+          <button onClick={() => setAdding(true)} className="btn-xp-green">
+            + Add Item
+          </button>
+          <button onClick={() => setBatchMode(true)} className="btn-xp text-xs flex items-center gap-1.5">
+            <img src={boxIcon} alt="" className="w-3.5 h-3.5" />
+            Batch Upload
+          </button>
+        </div>
       </div>
 
       {/* Search bar */}
@@ -400,8 +422,8 @@ export default function Closet() {
                     '👕'
                   )}
                 </div>
-                <span className="font-semibold text-xs text-center">{item.name}</span>
-                <span className="text-[11px] text-xp-muted text-center">{item.category}</span>
+                <span className="font-semibold text-xs text-center w-full truncate">{item.name}</span>
+                <span className="text-[11px] text-xp-muted text-center w-full truncate">{item.category}</span>
               </Link>
             </div>
           ))}

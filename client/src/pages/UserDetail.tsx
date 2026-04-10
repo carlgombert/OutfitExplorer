@@ -1,4 +1,4 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchUserByUsername } from "../api/auth";
@@ -11,12 +11,14 @@ import {
 } from "../api/friendship";
 import { useAuth } from "../context/AuthContext";
 import profilePic from "../assets/profile_picture.webp";
+import TextWithMentions from "../components/ui/TextWithMentions";
 
 export default function UserDetail() {
   const { username } = useParams<{ username: string }>();
   const { username: currentUsername } = useAuth();
   const [inviteCopied, setInviteCopied] = useState(false);
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   async function copyInviteLink() {
     if (!currentUsername) return;
@@ -249,37 +251,49 @@ export default function UserDetail() {
                     {outfits.map((outfit) => (
                       <div
                         key={outfit.id}
-                        className="xp-card p-4 flex flex-col gap-2 relative group hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all"
+                        className={`xp-card p-4 flex flex-col gap-2 relative group hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all cursor-pointer ${
+                          outfit.is_thread ? "col-span-1 sm:col-span-2 md:col-span-3" : ""
+                        }`}
+                        onClick={() => navigate(`/post/${outfit.id}`)}
                       >
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {outfit.items.slice(0, 4).map((item, i) => (
-                            <div
-                              key={i}
-                              className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
-                            >
-                              <img
-                                src={item.image_data}
-                                alt={item.name}
-                                className="w-full h-full object-cover"
-                              />
-                            </div>
-                          ))}
-                          {/* Fill empty slots up to 4 */}
-                          {Array.from({
-                            length: Math.max(0, 4 - outfit.items.length),
-                          }).map((_, i) => (
-                            <div
-                              key={`empty-${i}`}
-                              className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
-                            >
-                              —
-                            </div>
-                          ))}
-                        </div>
-                        <h3 className="font-bold text-sm">{outfit.name}</h3>
+                        {outfit.is_thread ? (
+                          <div className="w-full bg-[#f9f8f4] border border-[#d6d2c2] shadow-inner p-5 flex flex-col">
+                            <p className="text-[15px] font-medium text-[#222] leading-relaxed whitespace-pre-wrap line-clamp-5">
+                              <TextWithMentions text={outfit.body || ""} />
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {outfit.items.slice(0, 4).map((item, i) => (
+                              <div
+                                key={i}
+                                className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
+                              >
+                                <img
+                                  src={item.image_data}
+                                  alt={item.name}
+                                  className="w-full h-full object-cover"
+                                />
+                              </div>
+                            ))}
+                            {/* Fill empty slots up to 4 */}
+                            {Array.from({
+                              length: Math.max(0, 4 - outfit.items.length),
+                            }).map((_, i) => (
+                              <div
+                                key={`empty-${i}`}
+                                className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
+                              >
+                                —
+                              </div>
+                            ))}
+                          </div>
+                          <h3 className="font-bold text-sm">{ outfit.name}</h3>
+                          </>
+                        )}
                         <p className="text-[11px] text-xp-muted">
-                          {outfit.items.length} item
-                          {outfit.items.length !== 1 && "s"} · Created{" "}
+                          {outfit.is_thread ? "Thread" : `${outfit.items.length} item${outfit.items.length !== 1 ? 's' : ''}`} · Created{" "}
                           {new Date(outfit.created_at).toLocaleDateString()}
                         </p>
                       </div>

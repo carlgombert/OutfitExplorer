@@ -1,23 +1,23 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchItems } from "../api/items";
+import { fetchItems, suggestOutfit } from "../api/items";
 import { fetchOutfits, createOutfit, deleteOutfit } from "../api/outfits";
 import type { ClothingItem } from "../api/items";
-import type { Outfit } from "../api/outfits";
+import mlIcon from "../assets/ML.svg";
 
 const CATEGORIES = ["All", "Tops", "Bottoms", "Shoes", "Accessories"];
 
 export default function Outfits() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   // Outfit list state
   const [page, setPage] = useState(1);
   const perPage = 9;
 
-  // View state
   const [creating, setCreating] = useState(false);
-  const [viewingOutfit, setViewingOutfit] = useState<Outfit | null>(null);
+  const [suggesting, setSuggesting] = useState(false);
 
   // Create form state
   const [outfitName, setOutfitName] = useState("");
@@ -70,6 +70,25 @@ export default function Outfits() {
     });
   }
 
+  async function handleMagicSuggest() {
+    setSuggesting(true);
+    try {
+      // Use the first selected item as the base seed if one exists
+      const baseId = selectedItems.length > 0 ? selectedItems[0].id : undefined;
+      const suggestion = await suggestOutfit(baseId);
+      if (suggestion.items.length > 0) {
+        setSelectedItems(suggestion.items);
+        setOutfitName(`Magic Suggestion (${suggestion.rule})`);
+      } else {
+        alert("Could not find matching items. Ensure you have colorful items in your closet!");
+      }
+    } catch (e: any) {
+      alert("Magic Suggestion failed: " + (e.message || "No color data available"));
+    } finally {
+      setSuggesting(false);
+    }
+  }
+
   function handleSave() {
     if (selectedItems.length === 0) return;
     createMutation.mutate({
@@ -86,7 +105,7 @@ export default function Outfits() {
     setPickerPage(1);
   }
 
-  /* ── Create Outfit View ── */
+  /* Create Outfit View */
   if (creating) {
     return (
       <div className="space-y-4">
@@ -130,20 +149,31 @@ export default function Outfits() {
           </div>
         )}
 
-        {/* Category filter */}
-        <div className="flex gap-1.5 flex-wrap">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => {
-                setFilterCat(cat);
-                setPickerPage(1);
-              }}
-              className={filterCat === cat ? "xp-tab xp-tab-active" : "xp-tab"}
-            >
-              {cat}
-            </button>
-          ))}
+        {/* Category filter & ML Suggest */}
+        <div className="flex gap-1.5 flex-wrap justify-between items-center w-full">
+          <div className="flex gap-1.5 flex-wrap">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => {
+                  setFilterCat(cat);
+                  setPickerPage(1);
+                }}
+                className={filterCat === cat ? "xp-tab xp-tab-active" : "xp-tab"}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={handleMagicSuggest}
+            disabled={suggesting}
+            className="btn-xp flex items-center gap-1.5 text-xs font-bold border-2 border-[#ff9900] bg-[#fffbf0] !text-[#553300] hover:bg-[#ffeec2] disabled:opacity-50"
+          >
+            <img src={mlIcon} alt="" className="w-3.5 h-3.5" />
+            <span>{suggesting ? "Designing…" : "Magic Suggestion"}</span>
+          </button>
         </div>
 
         {/* Item picker grid */}
@@ -180,7 +210,7 @@ export default function Outfits() {
                   <span className="font-semibold text-xs text-center w-full truncate">
                     {item.name}
                   </span>
-                  <span className="text-[11px] text-xp-muted">
+                  <span className="text-[11px] text-xp-muted w-full truncate text-center">
                     {item.category}
                   </span>
                 </button>
@@ -235,54 +265,6 @@ export default function Outfits() {
     );
   }
 
-  /* ── Outfit Detail View ── */
-  if (viewingOutfit) {
-    return (
-      <div className="space-y-4">
-        {/* Header */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setViewingOutfit(null)}
-            className="btn-xp !px-3 !py-1 text-xs font-semibold"
-          >
-            ← Back to Outfits
-          </button>
-          <div className="flex-1" />
-        </div>
-
-        {/* Detail Title */}
-        <div className="xp-card p-6 flex flex-col items-center gap-2 text-center bg-white">
-          <h1 className="text-2xl font-bold ">{viewingOutfit.name}</h1>
-          <div className="text-xs text-xp-muted font-semibold">
-            Created on {new Date(viewingOutfit.created_at).toLocaleDateString()}{" "}
-            • {viewingOutfit.items.length} item
-            {viewingOutfit.items.length !== 1 ? "s" : ""}
-          </div>
-        </div>
-
-        {/* Big Layout Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 mt-4">
-          {viewingOutfit.items.map((item, idx) => (
-            <Link
-              key={`${item.id}-${idx}`}
-              to={`/item/${item.id}`}
-              className="xp-card p-3 flex flex-col items-center gap-1.5 relative group no-underline text-inherit hover:bg-[#ece9d8]/50 transition-colors"
-            >
-              <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center text-3xl border border-[#aca899] overflow-hidden">
-                <img
-                  src={item.image_data}
-                  alt={item.name}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <span className="font-semibold text-xs">{item.name}</span>
-              <span className="text-[11px] text-xp-muted">{item.category}</span>
-            </Link>
-          ))}
-        </div>
-      </div>
-    );
-  }
 
   /* ── Outfit List View ── */
   return (
@@ -312,8 +294,8 @@ export default function Outfits() {
             {outfits.map((outfit) => (
               <div
                 key={outfit.id}
-                className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all"
-                onClick={() => setViewingOutfit(outfit)}
+                onClick={() => navigate(`/outfits/${outfit.id}`)}
+                className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all no-underline text-inherit"
               >
                 <button
                   onClick={(e) => {

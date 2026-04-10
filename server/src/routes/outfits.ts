@@ -4,6 +4,7 @@ import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
 import { applyAvatarUrl, applyItemUrls } from "../util/mapping";
 import { logError } from "../util/logger";
+import { createNotification, parseMentionsAndNotify } from "../util/notifications";
 
 const router = Router();
 const FEED_CACHE_TTL_SECONDS = 15;
@@ -24,10 +25,56 @@ router.post("/", async (req: Request, res: Response) => {
     return;
   }
 
-  const { name, items } = req.body;
+  const { name, items, body, is_thread } = req.body;
+
+  if (is_thread) {
+    if (!body || body.trim() === "") {
+      res.status(400).json({ error: "body is required for a thread" });
+      return;
+    }
+
+    const result = await pool.query(
+      "INSERT INTO outfits (user_id, body, is_thread) VALUES ($1, $2, $3) RETURNING id, body, is_thread, created_at",
+      [user_id, body.trim(), true],
+    );
+
+    await deleteCacheByPrefix("outfits:friends:");
+
+    const io = req.app.get("io");
+    const userSockets = req.app.get("userSockets");
+    if (io) {
+      // Find friends to notify
+      const [friendsResult, userResult] = await Promise.all([
+        pool.query(
+          `SELECT id FROM users WHERE id IN (
+            SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+            UNION
+            SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+          )`,
+          [user_id],
+        ),
+        pool.query(`SELECT username FROM users WHERE id = $1`, [user_id]),
+      ]);
+
+      const authorName = userResult.rows[0]?.username || "A friend";
+
+      for (const friend of friendsResult.rows) {
+        const socketId = userSockets.get(friend.id);
+        if (socketId) {
+          io.to(socketId).emit("new_post", {
+            outfit_id: result.rows[0].id,
+            username: authorName,
+          });
+        }
+      }
+    }
+
+    res.status(201).json(result.rows[0]);
+    return;
+  }
 
   if (!name) {
-    res.status(400).json({ error: "name, is required" });
+    res.status(400).json({ error: "name is required for an outfit" });
     return;
   }
 
@@ -38,7 +85,7 @@ router.post("/", async (req: Request, res: Response) => {
 
   const outfit = result.rows[0];
 
-  if (items.length > 0) {
+  if (items && items.length > 0) {
     await pool.query(
       `INSERT INTO outfit_items (outfit_id, clothing_item_id, position)
          SELECT $1, unnest($2::uuid[]), generate_subscripts($2::uuid[], 1) - 1`,
@@ -47,6 +94,35 @@ router.post("/", async (req: Request, res: Response) => {
   }
 
   await deleteCacheByPrefix("outfits:friends:");
+
+  const io = req.app.get("io");
+  const userSockets = req.app.get("userSockets");
+  if (io) {
+    // Find friends to notify and author's username
+    const [friendsResult, userResult] = await Promise.all([
+      pool.query(
+        `SELECT id FROM users WHERE id IN (
+          SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+          UNION
+          SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+        )`,
+        [user_id],
+      ),
+      pool.query(`SELECT username FROM users WHERE id = $1`, [user_id]),
+    ]);
+
+    const authorName = userResult.rows[0]?.username || "A friend";
+
+    for (const friend of friendsResult.rows) {
+      const socketId = userSockets.get(friend.id);
+      if (socketId) {
+        io.to(socketId).emit("new_post", {
+          outfit_id: outfit.id,
+          username: authorName,
+        });
+      }
+    }
+  }
 
   res.status(201).json(outfit);
 });
@@ -65,17 +141,19 @@ router.get("/", async (req: Request, res: Response) => {
 
   const result = await pool.query(
     `WITH all_outfits AS (
-        SELECT o.id, o.name, o.created_at, o.updated_at,
+        SELECT o.id, o.name, o.body, o.is_thread, o.created_at, o.updated_at,
                COUNT(*) OVER() AS total_count
         FROM outfits o
-        WHERE o.user_id = $1
-        ${search && search.trim() !== "" ? "AND o.name ILIKE $4" : ""}
+        WHERE o.user_id = $1 AND (o.is_thread = false OR o.is_thread IS NULL)
+        ${search && search.trim() !== "" ? "AND (o.name ILIKE $4 OR o.body ILIKE $4)" : ""}
         ORDER BY o.created_at DESC
         LIMIT $2 OFFSET $3
       )
       SELECT
         o.id,
         o.name,
+        o.body,
+        o.is_thread,
         o.created_at,
         o.updated_at,
         o.total_count,
@@ -83,8 +161,8 @@ router.get("/", async (req: Request, res: Response) => {
       FROM all_outfits o
       LEFT JOIN LATERAL (
         SELECT COALESCE(
-          json_agg(
-            json_build_object(
+          jsonb_agg(
+            jsonb_build_object(
               'id',            ci.id,
               'name',          ci.name,
               'category',      ci.category,
@@ -94,7 +172,7 @@ router.get("/", async (req: Request, res: Response) => {
               'position',      oi.position
             ) ORDER BY oi.position
           ),
-          '[]'::json
+          '[]'::jsonb
         ) AS items_json
         FROM outfit_items oi
         JOIN clothing_items ci ON ci.id = oi.clothing_item_id
@@ -158,7 +236,7 @@ router.get("/friends", async (req: Request, res: Response) => {
          SELECT $1::uuid AS id
        ),
        page_outfits AS (
-         SELECT o.id, o.name, o.created_at, o.user_id,
+         SELECT o.id, o.name, o.body, o.is_thread, o.created_at, o.user_id,
                 COUNT(*) OVER() AS total_count
          FROM outfits o
          WHERE o.user_id IN (SELECT id FROM friend_ids)
@@ -169,6 +247,8 @@ router.get("/friends", async (req: Request, res: Response) => {
          o.id,
          o.user_id,
          o.name,
+         o.body,
+         o.is_thread,
          o.created_at,
          o.total_count,
          u.username,
@@ -190,76 +270,30 @@ router.get("/friends", async (req: Request, res: Response) => {
     const count = baseResult.rows.length > 0 ? parseInt(baseResult.rows[0].total_count) : 0;
     const outfitIds = baseResult.rows.map((row) => row.id as string);
 
-    let itemsByOutfit = new Map<string, JsonRow[]>();
-    let commentsByOutfit = new Map<string, JsonRow[]>();
+    let itemsByOutfit: Map<string, JsonRow[]> = new Map();
 
     if (outfitIds.length > 0) {
-      const [itemsResult, commentsResult] = await Promise.all([
+      const [itemsResult] = await Promise.all([
         pool.query(
           `SELECT
              oi.outfit_id,
-             COALESCE(
-               json_agg(
-                 json_build_object(
-                   'id',            ci.id,
-                   'name',          ci.name,
-                   'category',      ci.category,
-                   'image_data',    NULL,
-                   'thumbnail_url', '/api/items/' || ci.id || '/thumbnail',
-                   'image_url',     '/api/items/' || ci.id || '/image',
-                   'thumbnail_key', ci.thumbnail_key,
-                   'image_key',     ci.image_key,
-                   'position',      oi.position
-                 ) ORDER BY oi.position
-               ),
-               '[]'::json
+             jsonb_agg(
+               jsonb_build_object(
+                 'id',            ci.id,
+                 'name',          ci.name,
+                 'category',      ci.category,
+                 'image_data',    NULL,
+                 'thumbnail_url', '/api/items/' || ci.id || '/thumbnail',
+                 'image_url',     '/api/items/' || ci.id || '/image',
+                 'thumbnail_key', ci.thumbnail_key,
+                 'image_key',     ci.image_key,
+                 'position',      oi.position
+               ) ORDER BY oi.position ASC
              ) AS items_json
-           FROM outfit_items oi
-           JOIN clothing_items ci ON ci.id = oi.clothing_item_id
-           WHERE oi.outfit_id = ANY($1::uuid[])
-           GROUP BY oi.outfit_id`,
-          [outfitIds],
-        ),
-        pool.query(
-          `WITH ranked_comments AS (
-             SELECT
-               oc.outfit_id,
-               oc.id,
-               oc.user_id,
-               oc.body,
-               oc.created_at,
-               uc.username,
-               CASE
-                 WHEN uc.avatar_thumbnail_key IS NOT NULL OR uc.avatar_key IS NOT NULL THEN NULL
-                 ELSE COALESCE(uc.avatar_thumbnail_data, uc.avatar_data)
-               END AS avatar_data,
-               uc.avatar_thumbnail_key,
-               uc.avatar_key,
-               ROW_NUMBER() OVER (PARTITION BY oc.outfit_id ORDER BY oc.created_at DESC) AS rn
-             FROM outfit_comments oc
-             JOIN users uc ON uc.id = oc.user_id
-             WHERE oc.outfit_id = ANY($1::uuid[])
-           )
-           SELECT
-             outfit_id,
-             COALESCE(
-               jsonb_agg(
-                 jsonb_build_object(
-                   'id', id,
-                   'user_id', user_id,
-                   'body', body,
-                   'created_at', created_at,
-                   'username', username,
-                   'avatar_data', avatar_data,
-                   'avatar_thumbnail_key', avatar_thumbnail_key,
-                   'avatar_key', avatar_key
-                 ) ORDER BY created_at ASC
-               ),
-               '[]'::jsonb
-             ) AS recent_comments
-           FROM ranked_comments
-           WHERE rn <= 3
-           GROUP BY outfit_id`,
+            FROM outfit_items oi
+            JOIN clothing_items ci ON ci.id = oi.clothing_item_id
+            WHERE oi.outfit_id = ANY($1::uuid[])
+            GROUP BY oi.outfit_id`,
           [outfitIds],
         ),
       ]);
@@ -270,27 +304,16 @@ router.get("/friends", async (req: Request, res: Response) => {
           (row.items_json || []) as JsonRow[],
         ]),
       );
-
-      commentsByOutfit = new Map(
-        commentsResult.rows.map((row) => [
-          row.outfit_id as string,
-          (row.recent_comments || []) as JsonRow[],
-        ]),
-      );
     }
 
     const mappedData = baseResult.rows.map((row) => {
       const outfit: JsonRow = {
         ...row,
         items: itemsByOutfit.get(row.id as string) || [],
-        recent_comments: commentsByOutfit.get(row.id as string) || [],
       };
 
       outfit.items = (outfit.items || []).map((item: JsonRow) => applyItemUrls({ ...item }));
       applyAvatarUrl(outfit);
-      outfit.recent_comments = (outfit.recent_comments || []).map((comment: JsonRow) =>
-        applyAvatarUrl({ ...comment }),
-      );
       return outfit;
     });
 
@@ -334,11 +357,13 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
     `SELECT
        o.id,
        o.name,
+       o.body,
+       o.is_thread,
        o.created_at,
        o.updated_at,
        COALESCE(
-         json_agg(
-           json_build_object(
+         jsonb_agg(
+           jsonb_build_object(
              'id',         ci.id,
              'name',       ci.name,
              'category',   ci.category,
@@ -348,7 +373,7 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
-         '[]'
+         '[]'::jsonb
        ) AS items
      FROM outfits o
      LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
@@ -413,21 +438,98 @@ router.get("/comments/:id", async (req: Request, res: Response) => {
     oc.id,
     oc.user_id,
     oc.body,
+    oc.reply_count,
     oc.created_at,
     u.username,
     COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data,
     u.avatar_thumbnail_key,
-    u.avatar_key
+    u.avatar_key,
+    COALESCE((SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = oc.id), 0)::int AS likes_count,
+    EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id = oc.id AND cl.user_id = $1) AS liked_by_me
     FROM outfit_comments oc
     LEFT JOIN users u ON u.id = oc.user_id
-    WHERE outfit_id = $1
+    WHERE oc.outfit_id = $2 AND oc.parent_id IS NULL
     ORDER BY oc.created_at ASC`,
-    [id],
+    [user_id, id],
   );
 
   await setCachedJson(cacheKey, result.rows, ENGAGEMENT_CACHE_TTL_SECONDS);
 
   res.json(result.rows.map((row) => applyAvatarUrl({ ...row })));
+});
+
+router.get("/comments/:outfitId/replies/:commentId", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { commentId } = req.params;
+
+  const result = await pool.query(
+    `SELECT
+       oc.id,
+       oc.user_id,
+       oc.body,
+       oc.parent_id,
+       oc.reply_count,
+       oc.created_at,
+       u.username,
+       COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data,
+       u.avatar_thumbnail_key,
+       u.avatar_key,
+       COALESCE((SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = oc.id), 0)::int AS likes_count,
+       EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id = oc.id AND cl.user_id = $1) AS liked_by_me
+     FROM outfit_comments oc
+     LEFT JOIN users u ON u.id = oc.user_id
+     WHERE oc.parent_id = $2
+     ORDER BY oc.created_at ASC`,
+    [user_id, commentId],
+  );
+
+  res.json(result.rows.map((row) => applyAvatarUrl({ ...row })));
+});
+
+router.get("/comment/:commentId", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { commentId } = req.params;
+
+  const result = await pool.query(
+    `SELECT
+       oc.id,
+       oc.user_id,
+       oc.outfit_id,
+       oc.body,
+       oc.parent_id,
+       oc.reply_count,
+       oc.created_at,
+       u.username,
+       COALESCE(u.avatar_thumbnail_data, u.avatar_data) AS avatar_data,
+       u.avatar_thumbnail_key,
+       u.avatar_key,
+       COALESCE((SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = oc.id), 0)::int AS likes_count,
+       EXISTS(SELECT 1 FROM comment_likes cl WHERE cl.comment_id = oc.id AND cl.user_id = $1) AS liked_by_me,
+       p.username AS parent_username
+     FROM outfit_comments oc
+     LEFT JOIN users u ON u.id = oc.user_id
+     LEFT JOIN outfit_comments poc ON poc.id = oc.parent_id
+     LEFT JOIN users p ON p.id = poc.user_id
+     WHERE oc.id = $2`,
+    [user_id, commentId],
+  );
+
+  if (result.rows.length === 0) {
+    res.status(404).json({ error: "Comment not found" });
+    return;
+  }
+
+  res.json(applyAvatarUrl({ ...result.rows[0] }));
 });
 
 router.post("/comment/:id", async (req: Request, res: Response) => {
@@ -438,21 +540,77 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
   }
 
   const { id } = req.params;
-  const { body } = req.body as { body?: string };
+  const { body, parent_id } = req.body as { body?: string; parent_id?: string };
 
   if (!body?.trim()) {
     res.status(400).json({ error: "Comment body is required" });
     return;
   }
 
+  // If replying, validate parent is a top-level comment
+  if (parent_id) {
+    const parentCheck = await pool.query(
+      `SELECT id, user_id, parent_id FROM outfit_comments WHERE id = $1`,
+      [parent_id],
+    );
+    if (parentCheck.rows.length === 0) {
+      res.status(404).json({ error: "Parent comment not found" });
+      return;
+    }
+  }
+
   const result = await pool.query(
-    `INSERT INTO outfit_comments (user_id, outfit_id, body)
-     VALUES ($1, $2, $3)
-     RETURNING id, body, created_at`,
-    [user_id, id, body.trim()],
+    `INSERT INTO outfit_comments (user_id, outfit_id, body, parent_id)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, body, parent_id, created_at, outfit_id`,
+    [user_id, id, body.trim(), parent_id || null],
   );
 
   const comment = result.rows[0];
+
+  // Keep track of which author we already notified to avoid double-notifying on mentions
+  let notifiedAuthorId: string | undefined;
+
+  // Recursively increment reply_count on all ancestors
+  if (parent_id) {
+    await pool.query(
+      `WITH RECURSIVE ancestors AS (
+        SELECT id, parent_id FROM outfit_comments WHERE id = $1
+        UNION ALL
+        SELECT oc.id, oc.parent_id FROM outfit_comments oc
+        JOIN ancestors a ON a.parent_id = oc.id
+      )
+      UPDATE outfit_comments SET reply_count = reply_count + 1
+      WHERE id IN (SELECT id FROM ancestors)`,
+      [parent_id],
+    );
+
+    // Notify the parent comment author
+    const parentAuthor = await pool.query(
+      `SELECT user_id FROM outfit_comments WHERE id = $1`,
+      [parent_id],
+    );
+    if (parentAuthor.rows.length > 0) {
+      const pAuthorId = parentAuthor.rows[0].user_id as string;
+      notifiedAuthorId = pAuthorId;
+      // Use parent_id for the notification so clicking it takes you to the comment being replied to
+      await createNotification(pAuthorId, user_id, "reply", id as string, parent_id as string);
+    }
+  } else {
+    // Top-level comment: notify outfit owner
+    const outfitOwner = await pool.query(
+      `SELECT user_id FROM outfits WHERE id = $1`,
+      [id],
+    );
+    if (outfitOwner.rows.length > 0) {
+      const ownerId = outfitOwner.rows[0].user_id as string;
+      notifiedAuthorId = ownerId;
+      await createNotification(ownerId, user_id, "comment", id as string, comment.id as string);
+    }
+  }
+
+  // Parse @mentions and send notifications (excluding the author we already notified)
+  await parseMentionsAndNotify(body.trim(), user_id, id as string, comment.id as string, notifiedAuthorId);
 
   const userResult = await pool.query(
     `SELECT id AS user_id, username, COALESCE(avatar_thumbnail_data, avatar_data) AS avatar_data, avatar_thumbnail_key, avatar_key FROM users WHERE id = $1`,
@@ -464,15 +622,221 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
   await deleteCacheByPrefix(`outfits:comments:${id}`);
   await deleteCacheByPrefix("outfits:friends:");
 
+  // Emit real-time update
+  const io = req.app.get("io");
+  if (io) {
+    const counts = await pool.query(
+      `SELECT 
+         (SELECT COUNT(*) FROM outfit_likes WHERE outfit_id = $1)::int AS likes_count,
+         (SELECT COUNT(*) FROM outfit_comments WHERE outfit_id = $1)::int AS comments_count`,
+      [id],
+    );
+    io.to(`outfit:${id}`).emit("outfit_update", {
+      outfit_id: id,
+      likes_count: counts.rows[0].likes_count,
+      comments_count: counts.rows[0].comments_count,
+    });
+  }
+
   res.status(201).json({
     ...comment,
+    reply_count: 0,
     username: mappedUser?.username,
     avatar_data: mappedUser?.avatar_data,
   });
 });
 
+router.delete("/comment/:commentId", async (req: Request, res: Response) => {
+  try {
+    const user_id = getUserId(req);
+    if (!user_id) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const { commentId } = req.params;
+
+    // Fetch the comment
+    const commentResult = await pool.query(
+      `SELECT oc.id, oc.user_id, oc.outfit_id, oc.parent_id, oc.reply_count
+       FROM outfit_comments oc
+       WHERE oc.id = $1`,
+      [commentId],
+    );
+
+    if (commentResult.rows.length === 0) {
+      res.status(404).json({ error: "Comment not found" });
+      return;
+    }
+
+    const comment = commentResult.rows[0];
+
+    // Check permission: must be comment author OR outfit owner
+    const outfitResult = await pool.query(
+      `SELECT user_id FROM outfits WHERE id = $1`,
+      [comment.outfit_id],
+    );
+    const outfitOwnerId = outfitResult.rows[0]?.user_id;
+
+    if (comment.user_id !== user_id && outfitOwnerId !== user_id) {
+      res.status(403).json({ error: "Not authorized to delete this comment" });
+      return;
+    }
+
+    if (comment.reply_count > 0) {
+      // Tombstone logic: preserve the row for context since it has replies
+      await pool.query(
+        `UPDATE outfit_comments SET body = '(deleted)' WHERE id = $1`,
+        [commentId]
+      );
+    } else {
+      // Leaf node deletion logic
+      if (comment.parent_id) {
+        // Decrement all ancestors by 1
+        await pool.query(
+          `WITH RECURSIVE ancestors AS (
+            SELECT id, parent_id FROM outfit_comments WHERE id = $1
+            UNION ALL
+            SELECT oc.id, oc.parent_id FROM outfit_comments oc
+            JOIN ancestors a ON a.parent_id = oc.id
+          )
+          UPDATE outfit_comments SET reply_count = GREATEST(0, reply_count - 1)
+          WHERE id IN (SELECT id FROM ancestors)`,
+          [comment.parent_id],
+        );
+
+        // Refresh parent cache
+        await deleteCacheByPrefix(`outfits:comments:replies:${comment.parent_id}`);
+      }
+
+      // Delete the leaf comment
+      await pool.query(`DELETE FROM outfit_comments WHERE id = $1`, [commentId]);
+
+      // Recursive Cleanup: if parent is now an empty tombstone, purge it too
+      let currentParentId = comment.parent_id;
+      while (currentParentId) {
+        const parentRes = await pool.query(
+          `SELECT id, user_id, reply_count, parent_id FROM outfit_comments WHERE id = $1`,
+          [currentParentId]
+        );
+        if (parentRes.rows.length === 0) break;
+        const p = parentRes.rows[0];
+
+        if (p.user_id === null && p.reply_count === 0) {
+          // It's an empty tombstone - delete it
+          const grandParentId = p.parent_id;
+          if (grandParentId) {
+            // Decrement grandparent and all further ancestors
+            await pool.query(
+              `WITH RECURSIVE higher_ancestors AS (
+                SELECT id, parent_id FROM outfit_comments WHERE id = $1
+                UNION ALL
+                SELECT oc.id, oc.parent_id FROM outfit_comments oc
+                JOIN higher_ancestors ha ON ha.parent_id = oc.id
+              )
+              UPDATE outfit_comments SET reply_count = GREATEST(0, reply_count - 1)
+              WHERE id IN (SELECT id FROM higher_ancestors)`,
+              [grandParentId],
+            );
+          }
+          await pool.query(`DELETE FROM outfit_comments WHERE id = $1`, [p.id]);
+          currentParentId = grandParentId;
+        } else {
+          break;
+        }
+      }
+    }
+
+    await Promise.all([
+      deleteCacheByPrefix(`outfits:comments:${comment.outfit_id}`),
+      deleteCacheByPrefix("outfits:friends:"),
+    ]);
+
+    // Emit real-time update
+    const io = req.app.get("io");
+    if (io) {
+      const counts = await pool.query(
+        `SELECT 
+           (SELECT COUNT(*) FROM outfit_likes WHERE outfit_id = $1)::int AS likes_count,
+           (SELECT COUNT(*) FROM outfit_comments WHERE outfit_id = $1)::int AS comments_count`,
+        [comment.outfit_id],
+      );
+      io.to(`outfit:${comment.outfit_id}`).emit("outfit_update", {
+        outfit_id: comment.outfit_id,
+        likes_count: counts.rows[0].likes_count,
+        comments_count: counts.rows[0].comments_count,
+      });
+    }
+
+    res.status(204).send();
+  } catch (err) {
+    logError("DELETE /api/outfits/comment/:commentId", { commentId: req.params.commentId, user_id: getUserId(req) }, err);
+    res.status(500).json({ error: "Failed to delete comment" });
+  }
+});
+
+router.post("/comment/:commentId/like", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { commentId } = req.params;
+
+  const exists = await pool.query(
+    `SELECT * FROM comment_likes WHERE user_id = $1 AND comment_id = $2`,
+    [user_id, commentId],
+  );
+
+  if (exists.rows.length > 0) {
+    await pool.query(`DELETE FROM comment_likes WHERE user_id = $1 AND comment_id = $2`, [
+      user_id,
+      commentId,
+    ]);
+    res.status(201).json({ liked: false });
+    return;
+  }
+
+  await pool.query(`INSERT INTO comment_likes (user_id, comment_id) VALUES ($1, $2)`, [
+    user_id,
+    commentId,
+  ]);
+
+  // Notify comment author
+  const comment = await pool.query(`SELECT user_id, outfit_id FROM outfit_comments WHERE id = $1`, [
+    commentId,
+  ]);
+  if (comment.rows.length > 0) {
+    await createNotification(
+      comment.rows[0].user_id,
+      user_id,
+      "like",
+      comment.rows[0].outfit_id,
+      commentId as string,
+    );
+  }
+
+  // Emit real-time update
+  const io = req.app.get("io");
+  if (io) {
+    const counts = await pool.query(
+      `SELECT 
+         (SELECT COUNT(*) FROM outfit_likes WHERE outfit_id = $1)::int AS likes_count,
+         (SELECT COUNT(*) FROM outfit_comments WHERE outfit_id = $1)::int AS comments_count`,
+      [comment.rows[0].outfit_id],
+    );
+    io.to(`outfit:${comment.rows[0].outfit_id}`).emit("outfit_update", {
+      outfit_id: comment.rows[0].outfit_id,
+      likes_count: counts.rows[0].likes_count,
+      comments_count: counts.rows[0].comments_count,
+    });
+  }
+
+  res.status(201).json({ liked: true });
+});
+
 router.post("/like/:id", async (req: Request, res: Response) => {
-  console.log("like endpoint hit");
   const user_id = getUserId(req);
   if (!user_id) {
     res.status(401).json({ error: "Unauthorized" });
@@ -499,10 +863,103 @@ router.post("/like/:id", async (req: Request, res: Response) => {
 
   await pool.query(`INSERT INTO outfit_likes (user_id, outfit_id) VALUES ($1, $2)`, [user_id, id]);
 
+  // like notification to outfit owner
+  const outfitOwner = await pool.query(`SELECT user_id FROM outfits WHERE id = $1`, [id]);
+  if (outfitOwner.rows.length > 0) {
+    await createNotification(outfitOwner.rows[0].user_id, user_id, "like", id as string);
+  }
+
   await deleteCacheByPrefix(`outfits:likes:${id}`);
   await deleteCacheByPrefix("outfits:friends:");
 
   res.status(201).json({ liked: true });
+});
+
+router.get("/:id/post", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { id } = req.params;
+
+  const [baseResult, itemsResult] = await Promise.all([
+    pool.query(
+      `WITH friend_ids AS (
+        SELECT requester_id AS id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+        UNION
+        SELECT addressee_id AS id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+        UNION
+        SELECT $1::uuid AS id
+      )
+      SELECT
+        o.id,
+        o.user_id,
+        o.name,
+        o.body,
+        o.is_thread,
+        o.created_at,
+        1 AS total_count,
+        u.username,
+        CASE
+          WHEN u.avatar_thumbnail_key IS NOT NULL OR u.avatar_key IS NOT NULL THEN NULL
+          ELSE COALESCE(u.avatar_thumbnail_data, u.avatar_data)
+        END AS avatar_data,
+        u.avatar_thumbnail_key,
+        u.avatar_key,
+        COALESCE((SELECT COUNT(*) FROM outfit_likes ol WHERE ol.outfit_id = o.id), 0)::int AS likes_count,
+        EXISTS(SELECT 1 FROM outfit_likes ol WHERE ol.outfit_id = o.id AND ol.user_id = $1) AS liked_by_me,
+        COALESCE((SELECT COUNT(*) FROM outfit_comments oc WHERE oc.outfit_id = o.id), 0)::int AS comments_count
+      FROM outfits o
+      JOIN users u ON u.id = o.user_id
+      WHERE o.id = $2
+        AND (
+          u.is_private = FALSE
+          OR o.user_id IN (SELECT id FROM friend_ids)
+        )`,
+      [user_id, id],
+    ),
+    pool.query(
+      `SELECT
+         oi.outfit_id,
+         COALESCE(
+           jsonb_agg(
+             jsonb_build_object(
+               'id',            ci.id,
+               'name',          ci.name,
+               'category',      ci.category,
+               'image_data',    NULL,
+               'thumbnail_url', '/api/items/' || ci.id || '/thumbnail',
+               'image_url',     '/api/items/' || ci.id || '/image',
+               'thumbnail_key', ci.thumbnail_key,
+               'image_key',     ci.image_key,
+               'position',      oi.position
+             ) ORDER BY oi.position ASC
+           ),
+           '[]'::jsonb
+         ) AS items_json
+      FROM outfit_items oi
+      JOIN clothing_items ci ON ci.id = oi.clothing_item_id
+      WHERE oi.outfit_id = $1
+      GROUP BY oi.outfit_id`,
+      [id],
+    ),
+  ]);
+
+  if (baseResult.rows.length === 0) {
+    res.status(404).json({ error: "Outfit not found or access denied" });
+    return;
+  }
+
+  const outfit = applyAvatarUrl({
+    ...baseResult.rows[0],
+    items: (itemsResult.rows[0]?.items_json || []).map((item: any) =>
+      applyItemUrls({ ...item }),
+    ),
+  });
+
+  res.json(outfit);
 });
 
 router.get("/:id", async (req: Request, res: Response) => {
@@ -521,8 +978,8 @@ router.get("/:id", async (req: Request, res: Response) => {
        o.created_at,
        o.updated_at,
        COALESCE(
-         json_agg(
-           json_build_object(
+         jsonb_agg(
+           jsonb_build_object(
              'id',         ci.id,
              'name',       ci.name,
              'category',   ci.category,
@@ -532,7 +989,7 @@ router.get("/:id", async (req: Request, res: Response) => {
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
-         '[]'
+         '[]'::jsonb
        ) AS items
      FROM outfits o
      LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
@@ -562,6 +1019,10 @@ router.delete("/:id", async (req: Request, res: Response) => {
   const { id } = req.params;
 
   await pool.query("DELETE FROM outfit_items WHERE outfit_id = $1", [id]);
+  await pool.query("DELETE FROM outfit_likes WHERE outfit_id = $1", [id]);
+  await pool.query("DELETE FROM outfit_comments WHERE outfit_id = $1", [id]);
+  await pool.query("DELETE FROM notifications WHERE outfit_id = $1", [id]);
+  await pool.query("DELETE FROM calendar_entries WHERE outfit_id = $1", [id]);
 
   await pool.query("DELETE FROM outfits WHERE id = $1 AND user_id = $2", [id, user_id]);
 

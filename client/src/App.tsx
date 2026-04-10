@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Navigate } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
@@ -18,6 +18,9 @@ import Help from "./pages/Help";
 import OutfitDetail from "./pages/OutfitDetail";
 import ItemDetail from "./pages/ItemDetail";
 import { inputZoomControl } from "./hooks/InputZoomControl";
+import Notifications from "./pages/Notifications";
+import PostDetail from "./pages/PostDetail";
+import CommentDetail from "./pages/CommentDetail";
 
 export default function App() {
   inputZoomControl();
@@ -41,6 +44,8 @@ export default function App() {
           <Route path="/closet" element={<Closet />} />
           <Route path="/outfits" element={<Outfits />} />
           <Route path="/outfits/:id" element={<OutfitDetail />} />
+          <Route path="/post/:id" element={<PostDetail />} />
+          <Route path="/comment/:id" element={<CommentDetail />} />
           <Route path="/item/:id" element={<ItemDetail />} />
           <Route path="/feed" element={<Feed />} />
           <Route path="/friends" element={<FriendsList />} />
@@ -48,6 +53,8 @@ export default function App() {
           <Route path="/user/:username/friends" element={<FriendsList />} />
           <Route path="/messages" element={<Messages />} />
           <Route path="/help" element={<Help />} />
+          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
           <Route path="/user/:username" element={<UserDetail />} />
         </Route>
       </Route>

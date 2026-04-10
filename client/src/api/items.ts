@@ -14,6 +14,10 @@ export interface ClothingItem {
   thumbnail_data?: string;
   thumbnail_url?: string;
   image_url?: string;
+  color_hex?: string;
+  color_h?: number;
+  color_s?: number;
+  color_l?: number;
   created_at: string;
 }
 
@@ -55,11 +59,20 @@ export async function createItem(
   category: string,
   image: string, // base64 data URL
   thumbnail?: string,
+  color?: { hex: string; h: number; s: number; l: number }
 ): Promise<ClothingItem> {
+  const body: any = { name, category, image, thumbnail };
+  if (color) {
+    body.color_hex = color.hex;
+    body.color_h = color.h;
+    body.color_s = color.s;
+    body.color_l = color.l;
+  }
+  
   const res = await apiFetch(`${API_BASE}/items`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
-    body: JSON.stringify({ name, category, image, thumbnail }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error("Failed to create item");
   const json = await res.json();
@@ -72,4 +85,79 @@ export async function deleteItem(id: string): Promise<void> {
     headers: authHeaders(),
   });
   if (!res.ok) throw new Error("Failed to delete item");
+}
+
+export async function updateItem(
+  id: string,
+  updates: { 
+    name?: string; 
+    category?: string;
+    image?: string;
+    thumbnail?: string;
+    color?: { hex: string; h: number; s: number; l: number }
+  },
+): Promise<ClothingItem> {
+  const payload: any = { ...updates };
+  if (updates.color) {
+    payload.color_hex = updates.color.hex;
+    payload.color_h = updates.color.h;
+    payload.color_s = updates.color.s;
+    payload.color_l = updates.color.l;
+    delete payload.color;
+  }
+
+  const res = await apiFetch(`${API_BASE}/items/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to update item");
+  return res.json();
+}
+
+export interface BatchItemInput {
+  name: string;
+  category: string;
+  image: string; // base64
+  thumbnail?: string;
+  color?: { hex: string; h: number; s: number; l: number };
+}
+
+export interface BatchUploadResult {
+  created: ClothingItem[];
+  errors: string[];
+}
+
+export async function createItemsBatch(items: BatchItemInput[]): Promise<BatchUploadResult> {
+  const payload = items.map(item => {
+    const data: any = { ...item };
+    if (item.color) {
+      data.color_hex = item.color.hex;
+      data.color_h = item.color.h;
+      data.color_s = item.color.s;
+      data.color_l = item.color.l;
+      delete data.color;
+    }
+    return data;
+  });
+
+  const res = await apiFetch(`${API_BASE}/items/batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ items: payload }),
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(json.error || "Failed to batch upload items");
+  }
+  return res.json();
+}
+
+export async function suggestOutfit(baseItemId?: string): Promise<{ rule: string, items: ClothingItem[] }> {
+  let url = `${API_BASE}/items/suggest`;
+  if (baseItemId) url += `?base_item=${baseItemId}`;
+  
+  const res = await apiFetch(url, { headers: authHeaders() });
+  if (!res.ok) throw new Error("Failed to suggest outfit");
+  return res.json();
 }

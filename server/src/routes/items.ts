@@ -3,6 +3,7 @@ import pool from "../db";
 import getUserId from "../util/userid";
 import { buildS3ObjectUrl, uploadBase64ToS3, getS3Object } from "../util/s3";
 import { applyItemUrls } from "../util/mapping";
+import { processItemColorInBackground } from "../util/colorProcessor";
 
 const router = Router();
 
@@ -22,7 +23,7 @@ router.post("/", async (req: Request, res: Response) => {
     return;
   }
 
-  const { name, category, image, thumbnail } = req.body;
+  const { name, category, image, thumbnail, color_hex, color_h, color_s, color_l } = req.body;
 
   if (!name || !category || !image) {
     res.status(400).json({ error: "name, category, and image are required" });
@@ -30,8 +31,8 @@ router.post("/", async (req: Request, res: Response) => {
   }
 
   const insertResult = await pool.query(
-    "INSERT INTO clothing_items (user_id, name, category, image_data, thumbnail_data) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-    [user_id, name, category, image, thumbnail || null],
+    "INSERT INTO clothing_items (user_id, name, category, image_data, thumbnail_data, color_hex, color_h, color_s, color_l) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+    [user_id, name, category, image, thumbnail || null, color_hex || null, color_h ?? null, color_s ?? null, color_l ?? null],
   );
   const itemId = insertResult.rows[0].id as string;
 
@@ -52,6 +53,13 @@ router.post("/", async (req: Request, res: Response) => {
 
   const finalResult = await pool.query("SELECT * FROM clothing_items WHERE id = $1", [itemId]);
   const finalItem = applyItemUrls(finalResult.rows[0]);
+
+  // Trigger color extraction in the background (ASYNCHRONOUS)
+  // This ensures the frontend gets an immediate response while the server thinks
+  const parsed = parseDataUrl(image);
+  if (parsed) {
+    void processItemColorInBackground(itemId, parsed.bytes);
+  }
 
   res.status(201).json(finalItem);
 });
@@ -189,6 +197,111 @@ router.get("/:id/image", async (req: Request, res: Response) => {
   res.send(parsed.bytes);
 });
 
+// Suggest outfit items based on color harmony
+router.get("/suggest", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const baseItemId = req.query.base_item as string | undefined;
+
+  // 1. Get base item or random item
+  let baseQuery = `
+    SELECT * FROM clothing_items 
+    WHERE user_id = $1 
+  `;
+  const params: any[] = [user_id];
+  
+  if (baseItemId) {
+    baseQuery += ` AND id = $2 `;
+    params.push(baseItemId);
+  } else {
+    // Pick random if none provided. Prefer items with color info but fallback to any.
+    baseQuery += ` ORDER BY (color_h IS NOT NULL) DESC, RANDOM() LIMIT 1 `;
+  }
+
+  const baseRes = await pool.query(baseQuery, params);
+  if ((baseRes.rowCount ?? 0) === 0) {
+    res.status(404).json({ error: "No items found in your closet. Try uploading some items first!" });
+    return;
+  }
+
+  const baseItem = baseRes.rows[0];
+  const h = baseItem.color_h;
+  const hasColor = h !== null && baseItem.color_s !== null;
+  const isNeutral = !hasColor || baseItem.color_s < 15 || baseItem.color_l < 20 || baseItem.color_l > 80;
+
+  // We are doing Complementary or Analogous randomly
+  const rule = Math.random() > 0.5 ? 'complementary' : 'analogous';
+
+  let matchCondition = ``;
+  if (isNeutral) {
+     // Match with anything
+     matchCondition = `1 = 1`;
+  } else if (rule === 'complementary') {
+     const target = (h! + 180) % 360;
+     // within 20 degrees
+     matchCondition = `
+       (color_h BETWEEN ${target - 20} AND ${target + 20} OR
+        color_h + 360 BETWEEN ${target - 20} AND ${target + 20} OR
+        color_h - 360 BETWEEN ${target - 20} AND ${target + 20})
+     `;
+  } else {
+     // analogous (+/- 30 degrees)
+     const t1 = (h! + 30) % 360;
+     const t2 = (h! - 30 + 360) % 360;
+     matchCondition = `
+       (color_h BETWEEN ${t1 - 15} AND ${t1 + 15} OR
+        color_h + 360 BETWEEN ${t1 - 15} AND ${t1 + 15} OR
+        color_h - 360 BETWEEN ${t1 - 15} AND ${t1 + 15})
+       OR
+       (color_h BETWEEN ${t2 - 15} AND ${t2 + 15} OR
+        color_h + 360 BETWEEN ${t2 - 15} AND ${t2 + 15} OR
+        color_h - 360 BETWEEN ${t2 - 15} AND ${t2 + 15})
+     `;
+  }
+
+  // include neutrals as fallback
+  matchCondition = `(${matchCondition}) OR (color_s < 15 OR color_l < 20 OR color_l > 80) OR (color_h IS NULL)`;
+
+  // Grab one item per category (ignoring base item's category)
+  const categories = ['Tops', 'Bottoms', 'Shoes'];
+  const suggestedItems = [baseItem];
+
+  for (const cat of categories) {
+    // Strictly skip the category of the base item (e.g. if base is Top, don't suggest another Top)
+    if (cat.toLowerCase() === baseItem.category?.toLowerCase()) {
+      continue;
+    }
+
+    const catRes = await pool.query(
+      `SELECT * FROM clothing_items 
+       WHERE user_id = $1 AND category = $2 AND id != $3
+       AND (${matchCondition})
+       ORDER BY (color_h IS NOT NULL) DESC, RANDOM() LIMIT 1`,
+      [user_id, cat, baseItem.id]
+    );
+
+    if ((catRes.rowCount ?? 0) > 0) {
+      suggestedItems.push(catRes.rows[0]);
+    } else {
+       // fallback: just grab anything from that category
+       const fallbackRes = await pool.query(
+         `SELECT * FROM clothing_items WHERE user_id = $1 AND category = $2 AND id != $3 ORDER BY RANDOM() LIMIT 1`,
+         [user_id, cat, baseItem.id]
+       );
+       if ((fallbackRes.rowCount ?? 0) > 0) {
+         suggestedItems.push(fallbackRes.rows[0]);
+       }
+    }
+  }
+
+  const mapped = suggestedItems.map(applyItemUrls);
+  res.json({ rule: isNeutral ? 'neutral_base' : rule, items: mapped });
+});
+
 router.get("/:id", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {
@@ -223,9 +336,184 @@ router.get("/:id", async (req: Request, res: Response) => {
     res.status(403).json({ error: "You do not have permission to view this item" });
     return;
   }
-
   const mappingResult = applyItemUrls(item);
   res.json(mappingResult);
+});
+
+// Update item name / category
+router.put("/:id", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { id } = req.params;
+  const { name, category, color_hex, color_h, color_s, color_l } = req.body;
+
+  if (!name && !category && color_hex === undefined) {
+    res.status(400).json({ error: "At least one of name, category, or color is required" });
+    return;
+  }
+
+  const sets: string[] = [];
+  const params: any[] = [];
+  let idx = 1;
+
+  if (name) {
+    sets.push(`name = $${idx++}`);
+    params.push(name);
+  }
+  if (category) {
+    sets.push(`category = $${idx++}`);
+    params.push(category);
+  }
+  if (color_hex !== undefined) {
+    sets.push(`color_hex = $${idx++}`);
+    params.push(color_hex);
+  }
+  if (color_h !== undefined) {
+    sets.push(`color_h = $${idx++}`);
+    params.push(color_h);
+  }
+  if (color_s !== undefined) {
+    sets.push(`color_s = $${idx++}`);
+    params.push(color_s);
+  }
+  if (color_l !== undefined) {
+    sets.push(`color_l = $${idx++}`);
+    params.push(color_l);
+  }
+
+  params.push(id, user_id);
+
+  const result = await pool.query(
+    `UPDATE clothing_items SET ${sets.join(", ")} WHERE id = $${idx++} AND user_id = $${idx} RETURNING *`,
+    params,
+  );
+
+  if (result.rowCount === 0) {
+    res.status(404).json({ error: "Item not found or not owned by you" });
+    return;
+  }
+
+  const { image, thumbnail } = req.body;
+  if (image || thumbnail) {
+    let imageKey: string | null = null;
+    let thumbnailKey: string | null = null;
+    try {
+      if (image) imageKey = await uploadBase64ToS3(`items/${id}/full`, image);
+      if (thumbnail) thumbnailKey = await uploadBase64ToS3(`items/${id}/thumb`, thumbnail);
+      
+      const updateSets: string[] = [];
+      const updateParams: any[] = [];
+      let uIdx = 1;
+
+      if (imageKey) {
+        updateSets.push(`image_key = $${uIdx++}`);
+        updateParams.push(imageKey);
+      }
+      if (thumbnailKey) {
+        updateSets.push(`thumbnail_key = $${uIdx++}`);
+        updateParams.push(thumbnailKey);
+      }
+
+      if (updateSets.length > 0) {
+        updateParams.push(id);
+        await pool.query(
+          `UPDATE clothing_items SET ${updateSets.join(", ")} WHERE id = $${uIdx}`,
+          updateParams,
+        );
+      }
+
+      // If a new image was uploaded, trigger re-extraction
+      if (image) {
+        const parsed = parseDataUrl(image);
+        if (parsed) {
+          void processItemColorInBackground(id as string, parsed.bytes);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to update S3 keys during item edit:", err);
+    }
+  }
+
+  const finalResult = await pool.query(
+    "SELECT ci.*, u.username as owner_username FROM clothing_items ci JOIN users u ON u.id = ci.user_id WHERE ci.id = $1",
+    [id]
+  );
+  const updated = applyItemUrls(finalResult.rows[0]);
+  // Re-append the is_friend flag
+  updated.is_friend = true;
+  res.json(updated);
+});
+
+// Batch upload
+const BATCH_LIMIT = 20;
+
+router.post("/batch", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { items } = req.body as {
+    items: Array<{ name: string; category: string; image: string; thumbnail?: string; color_hex?: string; color_h?: number; color_s?: number; color_l?: number }>;
+  };
+
+  if (!Array.isArray(items) || items.length === 0) {
+    res.status(400).json({ error: "items array is required and must not be empty" });
+    return;
+  }
+
+  if (items.length > BATCH_LIMIT) {
+    res.status(400).json({ error: `Maximum ${BATCH_LIMIT} items per batch` });
+    return;
+  }
+
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (!item.name || !item.category || !item.image) {
+      res.status(400).json({ error: `Item ${i + 1}: name, category, and image are required` });
+      return;
+    }
+  }
+
+  const created: any[] = [];
+  const errors: string[] = [];
+
+  for (const item of items) {
+    try {
+      const insertResult = await pool.query(
+        "INSERT INTO clothing_items (user_id, name, category, image_data, thumbnail_data, color_hex, color_h, color_s, color_l) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+        [user_id, item.name, item.category, item.image, item.thumbnail || null, item.color_hex || null, item.color_h ?? null, item.color_s ?? null, item.color_l ?? null],
+      );
+      const itemId = insertResult.rows[0].id as string;
+
+      let imageKey: string | null = null;
+      let thumbnailKey: string | null = null;
+      try {
+        imageKey = await uploadBase64ToS3(`items/${itemId}/full`, item.image);
+        if (item.thumbnail) {
+          thumbnailKey = await uploadBase64ToS3(`items/${itemId}/thumb`, item.thumbnail);
+        }
+        if (imageKey || thumbnailKey) {
+          await pool.query(
+            "UPDATE clothing_items SET image_key = $1, thumbnail_key = $2 WHERE id = $3",
+            [imageKey, thumbnailKey, itemId],
+          );
+        }
+      } catch {}
+
+      const finalResult = await pool.query("SELECT * FROM clothing_items WHERE id = $1", [itemId]);
+      created.push(applyItemUrls(finalResult.rows[0]));
+    } catch (err) {
+      errors.push(`"${item.name}" failed to save`);
+    }
+  }
+
+  res.status(201).json({ created, errors });
 });
 
 router.delete("/:id", async (req: Request, res: Response) => {
