@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchItems, createItem, deleteItem } from '../api/items'
 import { loadModel, classifyImage } from '../util/classifier'
 import BatchUpload from './BatchUpload'
+import HintBanner from '../components/HintBanner'
 import searchIcon from '../assets/search.svg'
 import pictureIcon from '../assets/picture.svg'
 import boxIcon from '../assets/box.svg'
@@ -353,6 +354,11 @@ export default function Closet() {
         </div>
       </div>
 
+      <HintBanner
+        hintId="closet-intro"
+        message="Click any item to view details or edit it. Use '+ Add Item' to upload a new piece, or 'Batch Upload' to add multiple items at once."
+      />
+
       {/* Search bar */}
       <div className="relative">
         <span className="absolute left-2.5 top-1/2 -translate-y-1/2">
@@ -395,7 +401,7 @@ export default function Closet() {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {items.map((item) => (
-            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5 relative group hover:bg-[#ece9d8]/50 transition-colors">
+            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5 relative group hover:bg-[#ece9d8]/50 dark:hover:bg-[#3a3a5c]/50 transition-colors">
               <button
                 onClick={async (e) => {
                   e.preventDefault();

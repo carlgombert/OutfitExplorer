@@ -193,7 +193,7 @@ export default function OutfitDetail() {
               <button
                 key={item.id}
                 onClick={() => toggleItem(item)}
-                className="flex items-center gap-1.5 rounded border border-[#003c74] bg-[#d6e7f9] p-1 text-xs"
+                className="flex items-center gap-1.5 rounded border border-[#003c74] dark:border-[#4a6a9a] bg-[#d6e7f9] dark:bg-[#1e3a5c] p-1 text-xs dark:text-[#d4d4d4]"
               >
                 <img
                   src={item.image_data}
@@ -201,7 +201,7 @@ export default function OutfitDetail() {
                   className="w-5 h-5 object-cover rounded shadow-sm"
                 />
                 <span className="font-semibold">{item.name}</span>
-                <span className="ml-1 text-[10px] text-[#003c74]">✕</span>
+                <span className="ml-1 text-[10px] text-[#003c74] dark:text-[#88aadd]">✕</span>
               </button>
             ))}
           </div>
@@ -244,7 +244,7 @@ export default function OutfitDetail() {
                     onClick={() => toggleItem(item)}
                     className={`xp-card p-2 flex flex-col items-center gap-1.5 cursor-pointer transition-all relative ${
                       isSelected
-                        ? "ring-4 ring-xp-green bg-[#e8f5e9] scale-[0.98]"
+                        ? "ring-4 ring-xp-green bg-[#e8f5e9] dark:bg-[#1e3a28] scale-[0.98]"
                         : "hover:bg-xp-silver"
                     }`}
                   >

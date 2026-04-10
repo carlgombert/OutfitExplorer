@@ -35,22 +35,22 @@ export default function Home({ isDemo = false }: HomeProps) {
                   recommend using a computer.
                 </p>
                 {isDemo && (
-                  <div className="mb-4 text-left border border-[#7f9db9] bg-gradient-to-r from-[#f7fbff] to-[#e7f1ff] rounded-sm shadow-[inset_0_1px_0_#fff]">
-                    <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#b7cbe0] bg-xp-silver">
-                      <p className="font-semibold text-xs text-[#123f78]">
+                  <div className="mb-4 text-left border border-[#7f9db9] dark:border-[#3a3a5c] bg-gradient-to-r from-[#f7fbff] to-[#e7f1ff] dark:from-[#1a2030] dark:to-[#1e2840] rounded-sm shadow-[inset_0_1px_0_#fff] dark:shadow-none">
+                    <div className="flex items-center justify-between px-3 py-1.5 border-b border-[#b7cbe0] dark:border-[#3a3a5c] bg-xp-silver">
+                      <p className="font-semibold text-xs text-[#123f78] dark:text-[#88bbee]">
                         Try Demo Account
                       </p>
                     </div>
                     <div className="p-3 text-[11px]">
                       <p className="text-xp-muted">
                         Email:{" "}
-                        <span className="font-mono text-[#123f78]">
+                        <span className="font-mono text-[#123f78] dark:text-[#88bbee]">
                           demo@example.com
                         </span>
                       </p>
                       <p className="text-xp-muted">
                         Password:{" "}
-                        <span className="font-mono text-[#123f78]">outfit</span>
+                        <span className="font-mono text-[#123f78] dark:text-[#88bbee]">outfit</span>
                       </p>
                     </div>
                   </div>

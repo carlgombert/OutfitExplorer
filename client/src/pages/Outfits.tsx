@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchItems, suggestOutfit } from "../api/items";
 import { fetchOutfits, createOutfit, deleteOutfit } from "../api/outfits";
 import type { ClothingItem } from "../api/items";
+import HintBanner from "../components/HintBanner";
 import mlIcon from "../assets/ML.svg";
 
 const CATEGORIES = ["All", "Tops", "Bottoms", "Shoes", "Accessories"];
@@ -134,7 +135,7 @@ export default function Outfits() {
                 <button
                   key={item.id}
                   onClick={() => toggleItem(item)}
-                  className="flex items-center gap-1.5 rounded border border-[#003c74] bg-[#d6e7f9] p-1 text-xs"
+                  className="flex items-center gap-1.5 rounded border border-[#003c74] dark:border-[#4a6a9a] bg-[#d6e7f9] dark:bg-[#1e3a5c] p-1 text-xs dark:text-[#d4d4d4]"
                 >
                   <img
                     src={item.image_data}
@@ -142,7 +143,7 @@ export default function Outfits() {
                     className="w-5 h-5 object-cover rounded shadow-sm"
                   />
                   <span className="font-semibold">{item.name}</span>
-                  <span className="ml-1 text-[10px] text-[#003c74]">✕</span>
+                  <span className="ml-1 text-[10px] text-[#003c74] dark:text-[#88aadd]">✕</span>
                 </button>
               ))}
             </div>
@@ -169,7 +170,7 @@ export default function Outfits() {
           <button
             onClick={handleMagicSuggest}
             disabled={suggesting}
-            className="btn-xp flex items-center gap-1.5 text-xs font-bold border-2 border-[#ff9900] bg-[#fffbf0] !text-[#553300] hover:bg-[#ffeec2] disabled:opacity-50"
+            className="btn-xp flex items-center gap-1.5 text-xs font-bold border-2 border-[#ff9900] dark:border-[#b36800] bg-[#fffbf0] dark:bg-[#2a1800] !text-[#553300] dark:!text-[#ffcc77] hover:bg-[#ffeec2] dark:hover:bg-[#3a2800] disabled:opacity-50"
           >
             <img src={mlIcon} alt="" className="w-3.5 h-3.5" />
             <span>{suggesting ? "Designing…" : "Magic Suggestion"}</span>
@@ -191,7 +192,7 @@ export default function Outfits() {
                   onClick={() => toggleItem(item)}
                   className={`xp-card p-2 flex flex-col items-center gap-1.5 cursor-pointer transition-all relative ${
                     isSelected
-                      ? "ring-4 ring-xp-green bg-[#e8f5e9] scale-[0.98]"
+                      ? "ring-4 ring-xp-green bg-[#e8f5e9] dark:bg-[#1e3a28] scale-[0.98]"
                       : "hover:bg-xp-silver"
                   }`}
                 >
@@ -276,6 +277,11 @@ export default function Outfits() {
         </button>
       </div>
 
+      <HintBanner
+        hintId="outfits-intro"
+        message="Build outfits by selecting items from your closet. Try 'Magic Suggestion' in the outfit builder for an AI-powered combination based on your items."
+      />
+
       {loadingOutfits ? (
         <div className="xp-card p-12 text-center text-xp-muted">
           <p className="text-sm">Loading outfits…</p>
@@ -295,7 +301,7 @@ export default function Outfits() {
               <div
                 key={outfit.id}
                 onClick={() => navigate(`/outfits/${outfit.id}`)}
-                className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all no-underline text-inherit"
+                className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] dark:hover:bg-[#33334a] transition-all no-underline text-inherit"
               >
                 <button
                   onClick={(e) => {

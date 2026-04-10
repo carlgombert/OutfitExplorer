@@ -205,14 +205,14 @@ function CommentRow({
             ⋯
           </button>
           {showMenu && (
-            <div className="absolute right-0 top-5 z-20 bg-white border border-[#aca899] rounded shadow-md min-w-[80px]">
+            <div className="absolute right-0 top-5 z-20 bg-white dark:bg-[#2b2b3d] border border-[#aca899] dark:border-[#3a3a5c] rounded shadow-md min-w-[80px]">
               <button
                 onClick={() => {
                   setShowMenu(false);
                   deleteMutation.mutate();
                 }}
                 disabled={deleteMutation.isPending}
-                className="block w-full text-left px-3 py-1.5 text-xs text-red-600 font-semibold hover:bg-red-50"
+                className="block w-full text-left px-3 py-1.5 text-xs text-red-600 font-semibold hover:bg-red-50 dark:hover:bg-red-950/50"
               >
                 {deleteMutation.isPending ? "..." : "Delete"}
               </button>

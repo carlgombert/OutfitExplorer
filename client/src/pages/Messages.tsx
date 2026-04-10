@@ -12,6 +12,7 @@ import {
 import { getSocket } from "../api/socket";
 import { fetchFriends } from "../api/friendship";
 import { qk } from "../util/queryKeys";
+import HintBanner from "../components/HintBanner";
 
 interface NewMessageEvent extends ChatMessage {
   conversation_id: string;
@@ -299,6 +300,11 @@ export default function Messages() {
       <div className="flex-1 flex flex-col min-h-0 h-full w-full">
         <h1 className="text-lg font-bold mb-4 shrink-0">Messages</h1>
 
+        <HintBanner
+          hintId="messages-intro"
+          message="Select a friend to start or continue a conversation. New messages appear at the top."
+        />
+
         {loading ? (
           <div className="xp-card p-8 text-center text-xp-muted">
             <p className="text-sm">Loading...</p>
@@ -315,7 +321,7 @@ export default function Messages() {
                 <button
                   key={convo.id}
                   onClick={() => setActiveUser(convo.username)}
-                  className="xp-card p-3 w-full text-left flex items-center gap-3 hover:bg-[#d6e7f9] transition-colors cursor-pointer"
+                  className="xp-card p-3 w-full text-left flex items-center gap-3 hover:bg-[#d6e7f9] dark:hover:bg-[#2a3a5c] transition-colors cursor-pointer"
                 >
                   <img
                     src={convo.avatar_data || profilePic}
@@ -360,7 +366,7 @@ export default function Messages() {
   return (
     <div className="flex-1 flex flex-col min-h-0 h-full w-full">
       {/* Chat header */}
-      <div className="flex items-center gap-2 pb-3 border-b border-[#aca899] shrink-0">
+      <div className="flex items-center gap-2 pb-3 border-b border-[#aca899] dark:border-[#3a3a5c] shrink-0">
         <button
           onClick={() => setActiveUser(null)}
           className="btn-xp !px-2 !py-0.5 text-xs"
@@ -412,7 +418,7 @@ export default function Messages() {
           e.preventDefault();
           handleSend();
         }}
-        className="flex gap-2 pt-3 border-t border-[#aca899] shrink-0"
+        className="flex gap-2 pt-3 border-t border-[#aca899] dark:border-[#3a3a5c] shrink-0"
       >
         <input
           type="text"

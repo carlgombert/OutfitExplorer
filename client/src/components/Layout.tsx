@@ -73,7 +73,7 @@ export default function Layout() {
 
         <div className="flex flex-col md:flex-row flex-1">
           {/* Desktop sidebar – unchanged */}
-          <nav className="hidden md:flex md:flex-col gap-1 bg-xp-panel md:border-r border-[#aca899] md:py-3 md:px-3 md:w-40 shrink-0">
+          <nav className="hidden md:flex md:flex-col gap-1 bg-xp-panel md:border-r border-[#aca899] dark:border-[#3a3a5c] md:py-3 md:px-3 md:w-40 shrink-0">
             {links.map(({ to, label }) => {
               const isMessagesLink = to === "/messages";
               const isNotificationsLink = to === "/notifications";
@@ -154,7 +154,7 @@ export default function Layout() {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="xp-more-drawer absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
+            className="xp-more-drawer absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] dark:border-[#3a3a5c] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
             onClick={(e) => e.stopPropagation()}
           >
             {links.slice(4).map(({ to, label, icon }) => {

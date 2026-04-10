@@ -111,7 +111,7 @@ export default function Calendar() {
       </div>
 
       {/* Calendar grid */}
-      <div className="grid grid-cols-7 gap-px bg-[#aca899] border border-[#aca899] rounded-sm overflow-hidden">
+      <div className="grid grid-cols-7 gap-px bg-[#aca899] dark:bg-[#3a3a5c] border border-[#aca899] dark:border-[#3a3a5c] rounded-sm overflow-hidden">
         {/* Day headers */}
         {DAY_NAMES.map(d => (
           <div key={d} className="bg-xp-silver text-center text-[10px] font-bold py-1 uppercase tracking-wide">{d}</div>
@@ -128,8 +128,8 @@ export default function Calendar() {
             <button
               key={key}
               onClick={() => setSelectedDay(day === selectedDay ? null : day)}
-              className={`bg-white text-left flex flex-col p-1 min-h-[60px] md:min-h-[80px] transition-colors cursor-pointer
-                ${isSelected ? 'ring-2 ring-inset ring-xp-blue bg-blue-50' : 'hover:bg-blue-50/50'}
+              className={`bg-white dark:bg-[#1e1e2f] dark:text-[#d4d4d4] text-left flex flex-col p-1 min-h-[60px] md:min-h-[80px] transition-colors cursor-pointer
+                ${isSelected ? 'ring-2 ring-inset ring-xp-blue bg-blue-50 dark:bg-[#1e2a3a]' : 'hover:bg-blue-50/50 dark:hover:bg-[#252545]'}
                 ${isToday ? 'font-bold' : ''}`}
             >
               <span className={`text-[11px] leading-none ${isToday ? 'bg-xp-blue text-white rounded-full w-5 h-5 flex items-center justify-center' : ''}`}>
