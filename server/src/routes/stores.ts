@@ -1,38 +1,27 @@
-import { Router, Request, Response, NextFunction } from "express";
+import { Router, Request, Response } from "express";
+import rateLimit from "express-rate-limit";
 import pool from "../db";
 import getUserId from "../util/userid";
 import { logError } from "../util/logger";
 
 const router = Router();
 
-// ── Simple in-memory rate limiter (per user per endpoint group) ──
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+// ── Rate limiters ────────────────────────────────────────────────
+const readLimit = rateLimit({
+  windowMs: 60_000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests. Please try again later." },
+});
 
-function rateLimit(maxRequests: number, windowMs: number) {
-  return (req: Request, res: Response, next: NextFunction) => {
-    const user_id = getUserId(req) ?? req.ip ?? "anon";
-    const key = `${user_id}:${req.method}:${req.path}`;
-    const now = Date.now();
-    const entry = rateLimitMap.get(key);
-
-    if (!entry || now > entry.resetAt) {
-      rateLimitMap.set(key, { count: 1, resetAt: now + windowMs });
-      next();
-      return;
-    }
-
-    if (entry.count >= maxRequests) {
-      res.status(429).json({ error: "Too many requests. Please try again later." });
-      return;
-    }
-
-    entry.count += 1;
-    next();
-  };
-}
-
-const readLimit = rateLimit(60, 60_000);   // 60 reads per minute
-const writeLimit = rateLimit(20, 60_000);  // 20 writes per minute
+const writeLimit = rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests. Please try again later." },
+});
 
 // ── GET /api/stores ─────────────────────────────────────────────
 // Returns all store ratings created by the authenticated user.
