@@ -401,7 +401,7 @@ export default function Closet() {
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {items.map((item) => (
-            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5 relative group hover:bg-[#ece9d8]/50 transition-colors">
+            <div key={item.id} className="xp-card p-3 flex flex-col items-center gap-1.5 relative group hover:bg-[#ece9d8]/50 dark:hover:bg-[#3a3a5c]/50 transition-colors">
               <button
                 onClick={async (e) => {
                   e.preventDefault();

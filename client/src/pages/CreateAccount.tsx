@@ -52,7 +52,7 @@ export default function CreateAccount({ isDemo = false }: CreateAccountProps) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#3a6ea5] p-4">
+    <div className="min-h-screen flex items-center justify-center bg-[#3a6ea5] dark:bg-[#0d0d1a] p-4">
       <div className="xp-window w-full max-w-sm">
         <div className="xp-titlebar">
           <span className="text-sm">📝</span>

@@ -177,12 +177,12 @@ export default function CommentDetail() {
     <div className="max-w-[900px] mx-auto flex flex-col flex-1 min-h-0 w-full lg:px-0">
       <div className="xp-card flex flex-col overflow-hidden border border-[#aca899] flex-1 min-h-0">
         
-        <div className="flex bg-[#ece9d8] flex-col flex-1 min-w-0 min-h-0">
+        <div className="flex bg-[#ece9d8] dark:bg-[#2b2b3d] flex-col flex-1 min-w-0 min-h-0">
           
           {/* Main Content Pane */}
-          <div className="flex-1 overflow-y-auto bg-white/50 min-h-0">
+          <div className="flex-1 overflow-y-auto bg-white/50 dark:bg-[#1e1e2f]/80 min-h-0">
             
-            <div className="p-4 md:p-6 border-b border-[#aca899] bg-[#f9f8f4] relative shrink-0">
+            <div className="p-4 md:p-6 border-b border-[#aca899] dark:border-[#3a3a5c] bg-[#f9f8f4] dark:bg-[#1e1e2f] relative shrink-0">
               <div className="flex justify-between items-start mb-4">
                 <button 
                   onClick={() => navigate(-1)} 
@@ -242,7 +242,7 @@ export default function CommentDetail() {
                   </div>
                 )}
 
-                <p className="text-[17px] md:text-[20px] font-medium whitespace-pre-wrap leading-relaxed text-[#333]">
+                <p className="text-[17px] md:text-[20px] font-medium whitespace-pre-wrap leading-relaxed text-[#333] dark:text-[#d4d4d4]">
                   <TextWithMentions text={comment.body || ""} />
                 </p>
               </div>
@@ -278,7 +278,7 @@ export default function CommentDetail() {
           </div>
 
           {/* Actions & Input */}
-          <div className="border-t border-[#aca899] bg-gradient-to-b from-[#f2f0e4] to-[#ece9d8] p-3 shrink-0">
+          <div className="border-t border-[#aca899] dark:border-[#3a3a5c] bg-gradient-to-b from-[#f2f0e4] to-[#ece9d8] dark:from-[#252545] dark:to-[#2b2b3d] p-3 shrink-0">
             <div className="flex items-center gap-4 mb-2">
               <button
                 onClick={() => likeMutation.mutate(comment.id)}

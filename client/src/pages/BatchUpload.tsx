@@ -369,7 +369,7 @@ export default function BatchUpload({ onDone, existingCount }: Props) {
           <p className="text-xs font-semibold">
             Preparing and uploading… {uploadProgress} / {uploadTotal}
           </p>
-          <div className="w-full h-5 rounded border border-[#7f9db9] bg-white overflow-hidden relative">
+          <div className="w-full h-5 rounded border border-[#7f9db9] dark:border-[#3a3a5c] bg-white dark:bg-[#1a1a2e] overflow-hidden relative">
             <div
               className="h-full transition-all duration-300"
               style={{
@@ -432,7 +432,7 @@ export default function BatchUpload({ onDone, existingCount }: Props) {
             {items.map((item: PendingItem) => (
               <div
                 key={item.id}
-                className="xp-card p-3 flex flex-col items-center gap-1.5 relative group cursor-pointer hover:bg-[#ece9d8]/50 transition-colors"
+                className="xp-card p-3 flex flex-col items-center gap-1.5 relative group cursor-pointer hover:bg-[#ece9d8]/50 dark:hover:bg-[#3a3a5c]/50 transition-colors"
                 onClick={() => setEditingId(item.id)}
               >
                 {/* Remove */}

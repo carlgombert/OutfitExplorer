@@ -412,7 +412,7 @@ export default function Feed() {
 
       {isThreadFormOpen && (
         <form 
-          className="xp-card p-3 max-w-md mx-auto space-y-2 bg-[#f9f8f4]"
+          className="xp-card p-3 max-w-md mx-auto space-y-2 bg-[#f9f8f4] dark:bg-[#1e1e2f]"
           onSubmit={(e) => {
             e.preventDefault();
             if (threadDraft.trim()) {
@@ -493,11 +493,11 @@ export default function Feed() {
 
                   {outfit.is_thread ? (
                     <div 
-                      className="bg-[#ece9d8] border border-[#aca899] shadow-inner p-4 min-h-[120px] relative transition-transform cursor-pointer group"
+                      className="bg-[#ece9d8] dark:bg-[#2b2b3d] border border-[#aca899] dark:border-[#3a3a5c] shadow-inner p-4 min-h-[120px] relative transition-transform cursor-pointer group"
                       onClick={() => navigate(`/post/${outfit.id}`)}
                     >
                       <div className="block h-full">
-                        <p className="text-sm font-medium whitespace-pre-wrap leading-relaxed text-[#333] line-clamp-5">
+                        <p className="text-sm font-medium whitespace-pre-wrap leading-relaxed text-[#333] dark:text-[#d4d4d4] line-clamp-5">
                           <TextWithMentions text={outfit.body || ""} />
                         </p>
                       </div>
@@ -593,7 +593,7 @@ export default function Feed() {
                   </div>
 
                   {expanded && (
-                    <div className="border-t border-[#aca899] pt-2 space-y-2">
+                    <div className="border-t border-[#aca899] dark:border-[#3a3a5c] pt-2 space-y-2">
                       <FeedCommentSection
                         outfitId={outfit.id}
                         outfitOwnerId={outfit.user_id}
