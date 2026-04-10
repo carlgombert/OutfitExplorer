@@ -25,7 +25,7 @@ router.post("/", async (req: Request, res: Response) => {
     return;
   }
 
-  const { name, items, body, is_thread } = req.body;
+  const { name, items, body, is_thread, is_draft } = req.body;
 
   if (is_thread) {
     if (!body || body.trim() === "") {
@@ -78,9 +78,11 @@ router.post("/", async (req: Request, res: Response) => {
     return;
   }
 
+  const isDraft = is_draft === true;
+
   const result = await pool.query(
-    "INSERT INTO outfits (user_id, name) VALUES ($1, $2) RETURNING id, name, created_at",
-    [user_id, name],
+    "INSERT INTO outfits (user_id, name, is_draft) VALUES ($1, $2, $3) RETURNING id, name, is_draft, created_at",
+    [user_id, name, isDraft],
   );
 
   const outfit = result.rows[0];
@@ -95,31 +97,34 @@ router.post("/", async (req: Request, res: Response) => {
 
   await deleteCacheByPrefix("outfits:friends:");
 
-  const io = req.app.get("io");
-  const userSockets = req.app.get("userSockets");
-  if (io) {
-    // Find friends to notify and author's username
-    const [friendsResult, userResult] = await Promise.all([
-      pool.query(
-        `SELECT id FROM users WHERE id IN (
-          SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
-          UNION
-          SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
-        )`,
-        [user_id],
-      ),
-      pool.query(`SELECT username FROM users WHERE id = $1`, [user_id]),
-    ]);
+  // Only notify friends when the outfit is published (not a draft)
+  if (!isDraft) {
+    const io = req.app.get("io");
+    const userSockets = req.app.get("userSockets");
+    if (io) {
+      // Find friends to notify and author's username
+      const [friendsResult, userResult] = await Promise.all([
+        pool.query(
+          `SELECT id FROM users WHERE id IN (
+            SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+            UNION
+            SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+          )`,
+          [user_id],
+        ),
+        pool.query(`SELECT username FROM users WHERE id = $1`, [user_id]),
+      ]);
 
-    const authorName = userResult.rows[0]?.username || "A friend";
+      const authorName = userResult.rows[0]?.username || "A friend";
 
-    for (const friend of friendsResult.rows) {
-      const socketId = userSockets.get(friend.id);
-      if (socketId) {
-        io.to(socketId).emit("new_post", {
-          outfit_id: outfit.id,
-          username: authorName,
-        });
+      for (const friend of friendsResult.rows) {
+        const socketId = userSockets.get(friend.id);
+        if (socketId) {
+          io.to(socketId).emit("new_post", {
+            outfit_id: outfit.id,
+            username: authorName,
+          });
+        }
       }
     }
   }
@@ -141,7 +146,7 @@ router.get("/", async (req: Request, res: Response) => {
 
   const result = await pool.query(
     `WITH all_outfits AS (
-        SELECT o.id, o.name, o.body, o.is_thread, o.created_at, o.updated_at,
+        SELECT o.id, o.name, o.body, o.is_thread, o.is_draft, o.created_at, o.updated_at,
                COUNT(*) OVER() AS total_count
         FROM outfits o
         WHERE o.user_id = $1 AND (o.is_thread = false OR o.is_thread IS NULL)
@@ -154,6 +159,7 @@ router.get("/", async (req: Request, res: Response) => {
         o.name,
         o.body,
         o.is_thread,
+        o.is_draft,
         o.created_at,
         o.updated_at,
         o.total_count,
@@ -240,6 +246,7 @@ router.get("/friends", async (req: Request, res: Response) => {
                 COUNT(*) OVER() AS total_count
          FROM outfits o
          WHERE o.user_id IN (SELECT id FROM friend_ids)
+           AND o.is_draft = FALSE
          ORDER BY o.created_at DESC
          LIMIT $2 OFFSET $3
        )
@@ -352,6 +359,7 @@ router.get("/friends", async (req: Request, res: Response) => {
 
 router.get("/user/:userId", async (req: Request, res: Response) => {
   const { userId } = req.params;
+  const requester_id = getUserId(req);
 
   const result = await pool.query(
     `SELECT
@@ -359,6 +367,7 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
        o.name,
        o.body,
        o.is_thread,
+       o.is_draft,
        o.created_at,
        o.updated_at,
        COALESCE(
@@ -379,9 +388,10 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
      LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
      LEFT JOIN clothing_items ci ON ci.id = oi.clothing_item_id
      WHERE o.user_id = $1
+       AND (o.is_draft = FALSE OR o.user_id = $2)
      GROUP BY o.id
      ORDER BY o.created_at DESC`,
-    [userId],
+    [userId, requester_id],
   );
 
   res.json(result.rows.map(mapOutfitRow));
@@ -975,6 +985,117 @@ router.get("/:id", async (req: Request, res: Response) => {
     `SELECT
        o.id,
        o.name,
+       o.is_draft,
+       o.user_id,
+       o.created_at,
+       o.updated_at,
+       COALESCE(
+         jsonb_agg(
+           jsonb_build_object(
+             'id',         ci.id,
+             'name',       ci.name,
+             'category',   ci.category,
+             'image_data', ci.image_data,
+             'image_key', ci.image_key,
+             'thumbnail_key', ci.thumbnail_key,
+             'position',   oi.position
+           ) ORDER BY oi.position
+         ) FILTER (WHERE ci.id IS NOT NULL),
+         '[]'::jsonb
+       ) AS items
+     FROM outfits o
+     LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
+     LEFT JOIN clothing_items ci ON ci.id = oi.clothing_item_id
+     WHERE o.id = $1
+       AND (o.is_draft = FALSE OR o.user_id = $2)
+     GROUP BY o.id`,
+    [id, user_id],
+  );
+
+  if (result.rowCount === 0) {
+    res.status(404).json({ error: "Outfit not found" });
+    return;
+  }
+
+  const outfit = mapOutfitRow(result.rows[0]);
+
+  res.json(outfit);
+});
+
+router.put("/:id", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { id } = req.params;
+  const { name, items, is_draft } = req.body as {
+    name?: string;
+    items?: string[];
+    is_draft?: boolean;
+  };
+
+  // Fetch the current outfit to verify ownership
+  const ownerResult = await pool.query(
+    `SELECT user_id, is_draft FROM outfits WHERE id = $1`,
+    [id],
+  );
+
+  if (ownerResult.rows.length === 0) {
+    res.status(404).json({ error: "Outfit not found" });
+    return;
+  }
+
+  if (ownerResult.rows[0].user_id !== user_id) {
+    res.status(403).json({ error: "Not authorized to update this outfit" });
+    return;
+  }
+
+  const wasDraft = ownerResult.rows[0].is_draft as boolean;
+
+  // Build update fields
+  const setClauses: string[] = ["updated_at = NOW()"];
+  const values: any[] = [];
+
+  if (name !== undefined) {
+    values.push(name.trim());
+    setClauses.push(`name = $${values.length}`);
+  }
+
+  if (is_draft !== undefined) {
+    values.push(is_draft);
+    setClauses.push(`is_draft = $${values.length}`);
+  }
+
+  values.push(id);
+  const outfitIdParam = `$${values.length}`;
+
+  const updateResult = await pool.query(
+    `UPDATE outfits SET ${setClauses.join(", ")}
+     WHERE id = ${outfitIdParam}
+     RETURNING id, name, is_draft, user_id, created_at, updated_at`,
+    values,
+  );
+
+  if (items !== undefined) {
+    await pool.query(`DELETE FROM outfit_items WHERE outfit_id = $1`, [id]);
+    if (items.length > 0) {
+      await pool.query(
+        `INSERT INTO outfit_items (outfit_id, clothing_item_id, position)
+           SELECT $1, unnest($2::uuid[]), generate_subscripts($2::uuid[], 1) - 1`,
+        [id, items],
+      );
+    }
+  }
+
+  // Fetch full outfit with items
+  const fullResult = await pool.query(
+    `SELECT
+       o.id,
+       o.name,
+       o.is_draft,
+       o.user_id,
        o.created_at,
        o.updated_at,
        COALESCE(
@@ -999,14 +1120,41 @@ router.get("/:id", async (req: Request, res: Response) => {
     [id],
   );
 
-  if (result.rowCount === 0) {
-    res.status(404).json({ error: "Outfit not found" });
-    return;
+  await deleteCacheByPrefix("outfits:friends:");
+
+  // If the outfit was just published (draft -> public), notify friends
+  const isNowPublished = wasDraft && is_draft === false;
+  if (isNowPublished) {
+    const io = req.app.get("io");
+    const userSockets = req.app.get("userSockets");
+    if (io) {
+      const [friendsResult, userResult] = await Promise.all([
+        pool.query(
+          `SELECT id FROM users WHERE id IN (
+            SELECT requester_id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+            UNION
+            SELECT addressee_id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+          )`,
+          [user_id],
+        ),
+        pool.query(`SELECT username FROM users WHERE id = $1`, [user_id]),
+      ]);
+
+      const authorName = userResult.rows[0]?.username || "A friend";
+
+      for (const friend of friendsResult.rows) {
+        const socketId = userSockets.get(friend.id);
+        if (socketId) {
+          io.to(socketId).emit("new_post", {
+            outfit_id: id,
+            username: authorName,
+          });
+        }
+      }
+    }
   }
 
-  const outfit = mapOutfitRow(result.rows[0]);
-
-  res.json(outfit);
+  res.json(mapOutfitRow(fullResult.rows[0]));
 });
 
 router.delete("/:id", async (req: Request, res: Response) => {

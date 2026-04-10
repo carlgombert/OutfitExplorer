@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchOutfit, updateOutfit, deleteOutfit } from "../api/outfits";
+import { fetchOutfit, updateOutfit, deleteOutfit, publishOutfit } from "../api/outfits";
 import { fetchItems } from "../api/items";
 import type { ClothingItem } from "../api/items";
 import { qk } from "../util/queryKeys";
@@ -63,12 +63,20 @@ export default function OutfitDetail() {
   }
 
   const updateMutation = useMutation({
-    mutationFn: (updates: { name?: string; items?: string[] }) =>
+    mutationFn: (updates: { name?: string; items?: string[]; is_draft?: boolean }) =>
       updateOutfit(id!, updates),
     onSuccess: (updated) => {
       queryClient.setQueryData(qk.outfitById(id!), updated);
       queryClient.invalidateQueries({ queryKey: ["outfits"] });
       setEditing(false);
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: () => publishOutfit(id!),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(qk.outfitById(id!), updated);
+      queryClient.invalidateQueries({ queryKey: ["outfits"] });
     },
   });
 
@@ -141,6 +149,15 @@ export default function OutfitDetail() {
         </button>
         {isOwner && !editing && (
           <div className="flex gap-2">
+            {outfit.is_draft && (
+              <button
+                onClick={() => publishMutation.mutate()}
+                disabled={publishMutation.isPending}
+                className="btn-xp-green text-xs disabled:opacity-50"
+              >
+                {publishMutation.isPending ? "Publishing…" : "Publish"}
+              </button>
+            )}
             <button
               onClick={() => setEditing(true)}
               className="btn-xp text-xs"
@@ -174,10 +191,22 @@ export default function OutfitDetail() {
           </div>
         ) : (
           <>
-            <h1 className="text-lg font-bold">{outfit.name}</h1>
+            <div className="flex items-center justify-center gap-2">
+              <h1 className="text-lg font-bold">{outfit.name}</h1>
+              {outfit.is_draft && (
+                <span className="text-[10px] font-bold bg-[#ece9d8] border border-[#aca899] text-xp-muted px-1.5 py-0.5 rounded">
+                  Draft
+                </span>
+              )}
+            </div>
             <p className="text-xs text-xp-muted mt-1">
               Created {new Date(outfit.created_at).toLocaleDateString()}
             </p>
+            {outfit.is_draft && isOwner && (
+              <p className="text-xs text-xp-muted mt-1">
+                This outfit is private. Publish it to share with friends.
+              </p>
+            )}
           </>
         )}
       </div>

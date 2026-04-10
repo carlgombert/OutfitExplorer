@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS outfits (
     name        VARCHAR(100),
     body        TEXT,
     is_thread   BOOLEAN      NOT NULL DEFAULT FALSE,
+    is_draft    BOOLEAN      NOT NULL DEFAULT FALSE,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
     updated_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );

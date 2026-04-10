@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchItems, suggestOutfit } from "../api/items";
-import { fetchOutfits, createOutfit, deleteOutfit } from "../api/outfits";
+import { fetchOutfits, createOutfit, deleteOutfit, publishOutfit } from "../api/outfits";
 import type { ClothingItem } from "../api/items";
 import HintBanner from "../components/HintBanner";
 import mlIcon from "../assets/ML.svg";
@@ -42,8 +42,8 @@ export default function Outfits() {
 
   // Mutations
   const createMutation = useMutation({
-    mutationFn: ({ name, items }: { name: string; items: string[] }) =>
-      createOutfit(name, items),
+    mutationFn: ({ name, items, is_draft }: { name: string; items: string[]; is_draft: boolean }) =>
+      createOutfit(name, items, is_draft),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["outfits"] });
       handleCancel();
@@ -52,6 +52,13 @@ export default function Outfits() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteOutfit(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["outfits"] });
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: (id: string) => publishOutfit(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["outfits"] });
     },
@@ -95,6 +102,16 @@ export default function Outfits() {
     createMutation.mutate({
       name: outfitName.trim() || `Outfit ${outfits.length + 1}`,
       items: selectedItems.map((i) => i.id),
+      is_draft: false,
+    });
+  }
+
+  function handleSaveAsDraft() {
+    if (selectedItems.length === 0) return;
+    createMutation.mutate({
+      name: outfitName.trim() || `Outfit ${outfits.length + 1}`,
+      items: selectedItems.map((i) => i.id),
+      is_draft: true,
     });
   }
 
@@ -246,13 +263,20 @@ export default function Outfits() {
         )}
 
         {/* Actions */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <button
             onClick={handleSave}
             disabled={selectedItems.length === 0 || createMutation.isPending}
             className="btn-xp-green disabled:opacity-50"
           >
-            {createMutation.isPending ? "Saving…" : "Save Outfit"}
+            {createMutation.isPending ? "Saving…" : "Publish Outfit"}
+          </button>
+          <button
+            onClick={handleSaveAsDraft}
+            disabled={selectedItems.length === 0 || createMutation.isPending}
+            className="btn-xp disabled:opacity-50"
+          >
+            {createMutation.isPending ? "Saving…" : "Save as Draft"}
           </button>
           <button
             onClick={handleCancel}
@@ -320,6 +344,13 @@ export default function Outfits() {
                 >
                   ✕
                 </button>
+                {outfit.is_draft && (
+                  <div className="absolute top-2 left-2 z-10">
+                    <span className="text-[10px] font-bold bg-[#ece9d8] border border-[#aca899] text-xp-muted px-1.5 py-0.5 rounded">
+                      Draft
+                    </span>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-1.5">
                   {outfit.items.slice(0, 4).map((item, i) => (
                     <div
@@ -350,6 +381,18 @@ export default function Outfits() {
                   {outfit.items.length} item{outfit.items.length !== 1 && "s"} ·
                   Created {new Date(outfit.created_at).toLocaleDateString()}
                 </p>
+                {outfit.is_draft && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      publishMutation.mutate(outfit.id);
+                    }}
+                    disabled={publishMutation.isPending}
+                    className="btn-xp-green text-xs disabled:opacity-50 self-start"
+                  >
+                    {publishMutation.isPending ? "Publishing…" : "Publish"}
+                  </button>
+                )}
               </div>
             ))}
           </div>
