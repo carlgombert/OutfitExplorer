@@ -378,14 +378,6 @@ export default function CommentThread({
             </div>
           )}
           <div className="flex gap-1.5 relative">
-            <input
-              type="text"
-              value={replyText}
-              onChange={(e) => setReplyText(e.target.value)}
-              placeholder="Write a reply..."
-              autoFocus
-              className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
-            />
             <div className="relative">
               <button
                 type="button"
@@ -406,6 +398,14 @@ export default function CommentThread({
                 />
               )}
             </div>
+            <input
+              type="text"
+              value={replyText}
+              onChange={(e) => setReplyText(e.target.value)}
+              placeholder="Write a reply..."
+              autoFocus
+              className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
+            />
             <button
               type="submit"
               disabled={!replyText.trim() && !replyGif}

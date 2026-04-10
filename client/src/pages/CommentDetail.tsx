@@ -353,19 +353,11 @@ export default function CommentDetail() {
                 </div>
               )}
               <div className="flex gap-2 relative">
-                <input
-                  id="comment-input"
-                  type="text"
-                  placeholder="Reply to this comment..."
-                  className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
-                  value={commentDraft}
-                  onChange={(e) => setCommentDraft(e.target.value)}
-                />
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setShowGifPicker((v) => !v)}
-                    className="btn-xp text-sm py-1 px-3 font-bold"
+                    className="btn-xp text-sm py-2 px-4 font-bold"
                     title="Add GIF"
                     aria-label="Add GIF"
                   >
@@ -381,6 +373,14 @@ export default function CommentDetail() {
                     />
                   )}
                 </div>
+                <input
+                  id="comment-input"
+                  type="text"
+                  placeholder="Reply to this comment..."
+                  className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                />
                 <button
                   type="submit"
                   disabled={(!commentDraft.trim() && !commentGif) || commentMutation.isPending}

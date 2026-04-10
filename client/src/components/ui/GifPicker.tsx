@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import searchIcon from "../../assets/search.svg";
 
 const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY || "";
 const GIPHY_SEARCH_URL = "https://api.giphy.com/v1/gifs/search";
@@ -96,9 +97,7 @@ export default function GifPicker({ onSelect, onClose }: GifPickerProps) {
     >
       {/* Search bar */}
       <div className="p-2 border-b border-[#aca899] flex items-center gap-1.5">
-        <svg className="w-3.5 h-3.5 text-xp-muted shrink-0" viewBox="0 0 32 32">
-          <path d="M31.008 27.231l-7.58-7.58c0.676-1.561 1.049-3.28 1.049-5.081 0-7.055-5.724-12.78-12.779-12.78s-12.779 5.725-12.779 12.78c0 7.055 5.724 12.779 12.779 12.779 1.801 0 3.52-0.373 5.081-1.049l7.581 7.581c1.093 1.093 2.866 1.093 3.96 0l2.688-2.69c1.092-1.092 1.092-2.865 0-3.96zM3.72 14.57c0-5.99 4.859-10.849 10.849-10.849 5.99 0 10.849 4.859 10.849 10.849s-4.859 10.849-10.849 10.849c-5.99 0-10.849-4.859-10.849-10.849z"></path>
-        </svg>
+        <img src={searchIcon} alt="" className="w-3.5 h-3.5 shrink-0" />
         <input
           type="text"
           value={query}
