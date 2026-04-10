@@ -543,7 +543,11 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
   }
 
   const { id } = req.params;
-  const { body, parent_id, gif_url } = req.body as { body?: string; parent_id?: string; gif_url?: string };
+  const { body, parent_id, gif_url } = req.body as {
+    body?: string;
+    parent_id?: string;
+    gif_url?: string;
+  };
 
   if (!body?.trim() && !gif_url?.trim()) {
     res.status(400).json({ error: "Comment body or GIF is required" });
@@ -589,10 +593,9 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
     );
 
     // Notify the parent comment author
-    const parentAuthor = await pool.query(
-      `SELECT user_id FROM outfit_comments WHERE id = $1`,
-      [parent_id],
-    );
+    const parentAuthor = await pool.query(`SELECT user_id FROM outfit_comments WHERE id = $1`, [
+      parent_id,
+    ]);
     if (parentAuthor.rows.length > 0) {
       const pAuthorId = parentAuthor.rows[0].user_id as string;
       notifiedAuthorId = pAuthorId;
@@ -601,10 +604,7 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
     }
   } else {
     // Top-level comment: notify outfit owner
-    const outfitOwner = await pool.query(
-      `SELECT user_id FROM outfits WHERE id = $1`,
-      [id],
-    );
+    const outfitOwner = await pool.query(`SELECT user_id FROM outfits WHERE id = $1`, [id]);
     if (outfitOwner.rows.length > 0) {
       const ownerId = outfitOwner.rows[0].user_id as string;
       notifiedAuthorId = ownerId;
@@ -614,7 +614,13 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
 
   // Parse @mentions and send notifications (excluding the author we already notified)
   if (body?.trim()) {
-    await parseMentionsAndNotify(body.trim(), user_id, id as string, comment.id as string, notifiedAuthorId);
+    await parseMentionsAndNotify(
+      body.trim(),
+      user_id,
+      id as string,
+      comment.id as string,
+      notifiedAuthorId,
+    );
   }
 
   await Promise.all([
@@ -686,10 +692,9 @@ router.delete("/comment/:commentId", async (req: Request, res: Response) => {
     const comment = commentResult.rows[0];
 
     // Check permission: must be comment author OR outfit owner
-    const outfitResult = await pool.query(
-      `SELECT user_id FROM outfits WHERE id = $1`,
-      [comment.outfit_id],
-    );
+    const outfitResult = await pool.query(`SELECT user_id FROM outfits WHERE id = $1`, [
+      comment.outfit_id,
+    ]);
     const outfitOwnerId = outfitResult.rows[0]?.user_id;
 
     if (comment.user_id !== user_id && outfitOwnerId !== user_id) {
@@ -715,7 +720,11 @@ router.delete("/comment/:commentId", async (req: Request, res: Response) => {
 
     res.status(204).send();
   } catch (err) {
-    logError("DELETE /api/outfits/comment/:commentId", { commentId: req.params.commentId, user_id: getUserId(req) }, err);
+    logError(
+      "DELETE /api/outfits/comment/:commentId",
+      { commentId: req.params.commentId, user_id: getUserId(req) },
+      err,
+    );
     res.status(500).json({ error: "Failed to delete comment" });
   }
 });
@@ -846,7 +855,7 @@ router.get("/:id/post", async (req: Request, res: Response) => {
          u.is_private = FALSE
          OR o.user_id IN (SELECT id FROM friend_ids)
        )`,
-    [user_id, id]
+    [user_id, id],
   );
 
   if (baseResult.rows.length === 0) {
@@ -884,9 +893,7 @@ router.get("/:id/post", async (req: Request, res: Response) => {
 
   const outfit = applyAvatarUrl({
     ...baseResult.rows[0],
-    items: (itemsResult.rows[0]?.items_json || []).map((item: any) =>
-      applyItemUrls({ ...item }),
-    ),
+    items: (itemsResult.rows[0]?.items_json || []).map((item: any) => applyItemUrls({ ...item })),
   });
 
   res.json(outfit);
