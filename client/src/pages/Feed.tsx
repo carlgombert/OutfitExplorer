@@ -515,7 +515,7 @@ export default function Feed() {
                         >
                           <img
                             src={resolveImageSrc(
-                              item.thumbnail_url || item.image_data,
+                              item.thumbnail_url || item.image_data || undefined,
                             )}
                             alt={item.name}
                             className="w-full h-full object-cover"

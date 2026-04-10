@@ -10,6 +10,7 @@ import HintBanner from '../components/HintBanner'
 import searchIcon from '../assets/search.svg'
 import pictureIcon from '../assets/picture.svg'
 import boxIcon from '../assets/box.svg'
+import shirtIcon from '../assets/shirt.svg'
 
 
 const CATEGORIES = ['All', 'Tops', 'Bottoms', 'Shoes', 'Accessories']
@@ -151,14 +152,13 @@ export default function Closet() {
   }
 
   async function handleSaveItem() {
-    if (!croppedSrc) return
     setSaving('Saving…')
     try {
-      const thumbnail = await createThumbnail(croppedSrc)
+      const thumbnail = croppedSrc ? await createThumbnail(croppedSrc) : undefined
       await createItem(
         itemName.trim() || `Item ${items.length + 1}`,
         itemCategory,
-        croppedSrc,
+        croppedSrc || undefined,
         thumbnail
       )
       queryClient.invalidateQueries({ queryKey: ['items'] })
@@ -221,12 +221,14 @@ export default function Closet() {
             </>
           ) : (
             <>
-              <div className="w-40 h-40 rounded border-2 border-dashed border-[#aca899] bg-xp-silver flex items-center justify-center text-xp-muted text-sm">
-                No image
+              <div className="w-40 h-40 rounded border-2 border-dashed border-[#aca899] bg-xp-silver flex flex-col items-center justify-center gap-1 text-xp-muted text-sm">
+                <img src={shirtIcon} alt="" className="w-10 h-10 opacity-40" />
+                <span className="text-xs">No photo</span>
               </div>
               <button className="btn-xp text-xs" onClick={() => fileRef.current?.click()}>
                 Choose Image
               </button>
+              <p className="text-[10px] text-xp-muted">Photo is optional — you can add one later</p>
             </>
           )}
           <input
@@ -280,7 +282,7 @@ export default function Closet() {
         <div className="flex gap-2">
           <button
             onClick={handleSaveItem}
-            disabled={!croppedSrc || saving === 'Saving…'}
+            disabled={saving === 'Saving…'}
             className="btn-xp-green disabled:opacity-50"
           >
             {saving === 'Saving…' ? 'Saving…' : 'Save Item'}
@@ -421,11 +423,11 @@ export default function Closet() {
               </button>
               
               <Link to={`/item/${item.id}`} className="w-full h-full flex flex-col items-center gap-1.5 no-underline text-inherit">
-                <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center text-3xl border border-[#aca899] overflow-hidden">
+                <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden">
                   {item.image_data ? (
                     <img src={item.image_data} alt={item.name} className="w-full h-full object-cover" />
                   ) : (
-                    '👕'
+                    <img src={shirtIcon} alt="" className="w-1/2 h-1/2 opacity-30" />
                   )}
                 </div>
                 <span className="font-semibold text-xs text-center w-full truncate">{item.name}</span>

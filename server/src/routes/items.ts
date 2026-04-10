@@ -25,41 +25,43 @@ router.post("/", async (req: Request, res: Response) => {
 
   const { name, category, image, thumbnail, color_hex, color_h, color_s, color_l } = req.body;
 
-  if (!name || !category || !image) {
-    res.status(400).json({ error: "name, category, and image are required" });
+  if (!name || !category) {
+    res.status(400).json({ error: "name and category are required" });
     return;
   }
 
   const insertResult = await pool.query(
     "INSERT INTO clothing_items (user_id, name, category, image_data, thumbnail_data, color_hex, color_h, color_s, color_l) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
-    [user_id, name, category, image, thumbnail || null, color_hex || null, color_h ?? null, color_s ?? null, color_l ?? null],
+    [user_id, name, category, image || null, thumbnail || null, color_hex || null, color_h ?? null, color_s ?? null, color_l ?? null],
   );
   const itemId = insertResult.rows[0].id as string;
 
-  let imageKey: string | null = null;
-  let thumbnailKey: string | null = null;
-  try {
-    imageKey = await uploadBase64ToS3(`items/${itemId}/full`, image);
-    if (thumbnail) {
-      thumbnailKey = await uploadBase64ToS3(`items/${itemId}/thumb`, thumbnail);
+  if (image) {
+    let imageKey: string | null = null;
+    let thumbnailKey: string | null = null;
+    try {
+      imageKey = await uploadBase64ToS3(`items/${itemId}/full`, image);
+      if (thumbnail) {
+        thumbnailKey = await uploadBase64ToS3(`items/${itemId}/thumb`, thumbnail);
+      }
+      if (imageKey || thumbnailKey) {
+        await pool.query(
+          "UPDATE clothing_items SET image_key = $1, thumbnail_key = $2 WHERE id = $3",
+          [imageKey, thumbnailKey, itemId],
+        );
+      }
+    } catch {}
+
+    // Trigger color extraction in the background (ASYNCHRONOUS)
+    // This ensures the frontend gets an immediate response while the server thinks
+    const parsed = parseDataUrl(image);
+    if (parsed) {
+      void processItemColorInBackground(itemId, parsed.bytes);
     }
-    if (imageKey || thumbnailKey) {
-      await pool.query(
-        "UPDATE clothing_items SET image_key = $1, thumbnail_key = $2 WHERE id = $3",
-        [imageKey, thumbnailKey, itemId],
-      );
-    }
-  } catch {}
+  }
 
   const finalResult = await pool.query("SELECT * FROM clothing_items WHERE id = $1", [itemId]);
   const finalItem = applyItemUrls(finalResult.rows[0]);
-
-  // Trigger color extraction in the background (ASYNCHRONOUS)
-  // This ensures the frontend gets an immediate response while the server thinks
-  const parsed = parseDataUrl(image);
-  if (parsed) {
-    void processItemColorInBackground(itemId, parsed.bytes);
-  }
 
   res.status(201).json(finalItem);
 });
@@ -147,7 +149,12 @@ router.get("/:id/thumbnail", async (req: Request, res: Response) => {
   }
 
   // Fall back to database
-  const parsed = parseDataUrl(result.rows[0].image_data as string);
+  const imageData = result.rows[0].image_data as string | null;
+  if (!imageData) {
+    res.status(404).json({ error: "No image available" });
+    return;
+  }
+  const parsed = parseDataUrl(imageData);
   if (!parsed) {
     res.status(400).json({ error: "Invalid image format" });
     return;
@@ -185,7 +192,12 @@ router.get("/:id/image", async (req: Request, res: Response) => {
     }
   }
 
-  const parsed = parseDataUrl(result.rows[0].image_data as string);
+  const imageData = result.rows[0].image_data as string | null;
+  if (!imageData) {
+    res.status(404).json({ error: "No image available" });
+    return;
+  }
+  const parsed = parseDataUrl(imageData);
   if (!parsed) {
     res.status(400).json({ error: "Invalid image format" });
     return;
@@ -409,6 +421,14 @@ router.put("/:id", async (req: Request, res: Response) => {
       const updateParams: any[] = [];
       let uIdx = 1;
 
+      if (image) {
+        updateSets.push(`image_data = $${uIdx++}`);
+        updateParams.push(image);
+      }
+      if (thumbnail) {
+        updateSets.push(`thumbnail_data = $${uIdx++}`);
+        updateParams.push(thumbnail);
+      }
       if (imageKey) {
         updateSets.push(`image_key = $${uIdx++}`);
         updateParams.push(imageKey);

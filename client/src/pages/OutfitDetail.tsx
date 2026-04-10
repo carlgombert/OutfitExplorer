@@ -196,7 +196,7 @@ export default function OutfitDetail() {
                 className="flex items-center gap-1.5 rounded border border-[#003c74] bg-[#d6e7f9] p-1 text-xs"
               >
                 <img
-                  src={item.image_data}
+                  src={item.image_data || undefined}
                   alt={item.name}
                   className="w-5 h-5 object-cover rounded shadow-sm"
                 />
@@ -255,7 +255,7 @@ export default function OutfitDetail() {
                     )}
                     <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden">
                       <img
-                        src={item.image_data}
+                        src={item.image_data || undefined}
                         alt={item.name}
                         className="w-full h-full object-cover"
                       />
@@ -330,7 +330,7 @@ export default function OutfitDetail() {
             >
               <div className="aspect-square rounded bg-xp-silver border border-[#aca899] overflow-hidden">
                 <img
-                  src={item.image_data}
+                  src={item.image_data || undefined}
                   alt={item.name}
                   className="w-full h-full object-cover"
                 />

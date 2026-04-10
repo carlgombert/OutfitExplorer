@@ -1,10 +1,49 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import Cropper from "react-easy-crop";
+import type { Area } from "react-easy-crop";
 import { fetchItem, deleteItem, updateItem } from "../api/items";
 import { useAuth } from "../context/useAuth";
+import { loadModel, classifyImage } from "../util/classifier";
+import pictureIcon from "../assets/picture.svg";
+import shirtIcon from "../assets/shirt.svg";
 
 const CATEGORIES = ["Tops", "Bottoms", "Shoes", "Accessories"];
+
+function getCroppedImg(imageSrc: string, crop: Area): Promise<string> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.src = imageSrc;
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = crop.width;
+      canvas.height = crop.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height);
+      resolve(canvas.toDataURL("image/jpeg"));
+    };
+  });
+}
+
+function createThumbnail(imageSrc: string, size = 256): Promise<string> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.src = imageSrc;
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d")!;
+      const srcAspect = image.width / image.height;
+      let sx = 0, sy = 0, sw = image.width, sh = image.height;
+      if (srcAspect > 1) { sw = image.height; sx = (image.width - sw) / 2; }
+      else if (srcAspect < 1) { sh = image.width; sy = (image.height - sh) / 2; }
+      ctx.drawImage(image, sx, sy, sw, sh, 0, 0, size, size);
+      resolve(canvas.toDataURL("image/jpeg", 0.72));
+    };
+  });
+}
 
 export default function ItemDetail() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +69,20 @@ export default function ItemDetail() {
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("");
 
+  // Image / crop state for edit mode
+  const [rawSrc, setRawSrc] = useState<string | null>(null);
+  const [croppedSrc, setCroppedSrc] = useState<string | null>(null);
+  const [cropping, setCropping] = useState(false);
+  const [crop, setCrop] = useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedArea, setCroppedArea] = useState<Area | null>(null);
+  const [classifying, setClassifying] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const onCropComplete = useCallback((_: Area, pixels: Area) => {
+    setCroppedArea(pixels);
+  }, []);
+
   useEffect(() => {
     if (item) {
       setEditName(item.name);
@@ -37,25 +90,72 @@ export default function ItemDetail() {
     }
   }, [item]);
 
+  // Pre-load ML model when entering edit mode
+  useEffect(() => {
+    if (editing) {
+      loadModel();
+    }
+  }, [editing]);
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      setRawSrc(reader.result as string);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setCropping(true);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  }
+
+  async function handleCropSave() {
+    if (!rawSrc || !croppedArea) return;
+    const result = await getCroppedImg(rawSrc, croppedArea);
+    setCroppedSrc(result);
+    setCropping(false);
+
+    setClassifying(true);
+    try {
+      const suggestedCategory = await classifyImage(result);
+      if (suggestedCategory && CATEGORIES.includes(suggestedCategory)) {
+        setEditCategory(suggestedCategory);
+      }
+    } finally {
+      setClassifying(false);
+    }
+  }
+
   const updateMutation = useMutation({
-    mutationFn: (updates: { name?: string; category?: string }) =>
+    mutationFn: async (updates: { name?: string; category?: string; image?: string; thumbnail?: string }) =>
       updateItem(id!, updates),
     onSuccess: (updated) => {
       queryClient.setQueryData(["item", id], updated);
       queryClient.invalidateQueries({ queryKey: ["items"] });
       setEditing(false);
+      setCroppedSrc(null);
+      setRawSrc(null);
     },
   });
 
-  function handleSave() {
-    const updates: { 
-      name?: string; 
+  async function handleSave() {
+    const updates: {
+      name?: string;
       category?: string;
+      image?: string;
+      thumbnail?: string;
     } = {};
-    
+
     if (editName.trim() && editName.trim() !== item?.name)
       updates.name = editName.trim();
     if (editCategory !== item?.category) updates.category = editCategory;
+
+    if (croppedSrc) {
+      updates.image = croppedSrc;
+      updates.thumbnail = await createThumbnail(croppedSrc);
+    }
 
     if (Object.keys(updates).length === 0) {
       setEditing(false);
@@ -69,6 +169,9 @@ export default function ItemDetail() {
       setEditName(item.name);
       setEditCategory(item.category);
     }
+    setCroppedSrc(null);
+    setRawSrc(null);
+    setCropping(false);
     setEditing(false);
   }
 
@@ -113,6 +216,8 @@ export default function ItemDetail() {
     );
   }
 
+  const hasImage = Boolean(item.image_data);
+
   return (
     <div className="space-y-4 max-w-4xl mx-auto pb-8">
       <div className="flex items-center justify-between">
@@ -151,20 +256,72 @@ export default function ItemDetail() {
             </div>
             <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold text-left">Category</label>
-              <div className="flex gap-1.5 flex-wrap">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setEditCategory(cat)}
-                    className={
-                      editCategory === cat ? "xp-tab xp-tab-active" : "xp-tab"
-                    }
-                  >
-                    {cat}
-                  </button>
-                ))}
+              <div className="flex items-center justify-between">
+                <div className="flex gap-1.5 flex-wrap">
+                  {CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setEditCategory(cat)}
+                      className={
+                        editCategory === cat ? "xp-tab xp-tab-active" : "xp-tab"
+                      }
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                {classifying && (
+                  <span className="text-[10px] text-xp-blue font-bold animate-pulse ml-2">
+                    ML suggesting…
+                  </span>
+                )}
               </div>
             </div>
+
+            {/* Photo upload section */}
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-left">Photo</label>
+              <div className="flex flex-col items-center gap-2 p-3 rounded border border-dashed border-[#aca899] bg-xp-silver">
+                {croppedSrc ? (
+                  <>
+                    <img
+                      src={croppedSrc}
+                      alt="Preview"
+                      className="w-32 h-32 rounded border border-[#aca899] object-cover"
+                    />
+                    <div className="flex gap-2">
+                      <button className="btn-xp text-xs" onClick={() => fileRef.current?.click()}>
+                        Choose Different
+                      </button>
+                      <button
+                        className="btn-xp text-xs"
+                        onClick={() => { setCropping(true); setCrop({ x: 0, y: 0 }); setZoom(1); }}
+                      >
+                        Re-crop
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <img src={shirtIcon} alt="" className="w-10 h-10 opacity-40" />
+                    <p className="text-xs text-xp-muted">
+                      {hasImage ? "Current photo will be kept" : "No photo"}
+                    </p>
+                    <button className="btn-xp text-xs" onClick={() => fileRef.current?.click()}>
+                      {hasImage ? "Replace Photo" : "Add Photo"}
+                    </button>
+                  </>
+                )}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </div>
+            </div>
+
             {updateMutation.isError && (
               <p className="text-xs text-red-600 font-semibold">
                 Failed to save changes.
@@ -196,13 +353,73 @@ export default function ItemDetail() {
 
       <div className="xp-card p-3">
         <div className="rounded bg-xp-silver border border-[#aca899] overflow-hidden">
-          <img
-            src={item.image_url || item.image_data}
-            alt={item.name}
-            className="w-full h-auto max-h-[75vh] object-contain mx-auto"
-          />
+          {hasImage ? (
+            <img
+              src={item.image_url || item.image_data!}
+              alt={item.name}
+              className="w-full h-auto max-h-[75vh] object-contain mx-auto"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-3 py-16 text-xp-muted">
+              <img src={shirtIcon} alt="" className="w-16 h-16 opacity-30" />
+              <p className="text-sm">No photo added yet</p>
+              {isOwner && (
+                <button
+                  onClick={() => setEditing(true)}
+                  className="btn-xp text-xs"
+                >
+                  Add Photo
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Crop Modal */}
+      {cropping && rawSrc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="xp-window w-[90vw] max-w-md flex flex-col">
+            <div className="xp-titlebar">
+              <img src={pictureIcon} alt="" className="w-4 h-4 brightness-0 invert" />
+              <span>Crop Image</span>
+            </div>
+            <div className="xp-body flex flex-col gap-3">
+              <div className="relative w-full" style={{ height: 300 }}>
+                <Cropper
+                  image={rawSrc}
+                  crop={crop}
+                  zoom={zoom}
+                  aspect={1}
+                  onCropChange={setCrop}
+                  onZoomChange={setZoom}
+                  onCropComplete={onCropComplete}
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold shrink-0">Zoom</label>
+                <input
+                  type="range"
+                  min={1}
+                  max={3}
+                  step={0.05}
+                  value={zoom}
+                  onChange={(e) => setZoom(Number(e.target.value))}
+                  className="flex-1"
+                />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <button className="btn-xp" onClick={() => setCropping(false)}>
+                  Cancel
+                </button>
+                <button className="btn-xp-green" onClick={handleCropSave}>
+                  Save Crop
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
