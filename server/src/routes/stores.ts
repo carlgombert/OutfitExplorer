@@ -1,13 +1,42 @@
-import { Router, Request, Response } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import pool from "../db";
 import getUserId from "../util/userid";
 import { logError } from "../util/logger";
 
 const router = Router();
 
+// ── Simple in-memory rate limiter (per user per endpoint group) ──
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+
+function rateLimit(maxRequests: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const user_id = getUserId(req) ?? req.ip ?? "anon";
+    const key = `${user_id}:${req.method}:${req.path}`;
+    const now = Date.now();
+    const entry = rateLimitMap.get(key);
+
+    if (!entry || now > entry.resetAt) {
+      rateLimitMap.set(key, { count: 1, resetAt: now + windowMs });
+      next();
+      return;
+    }
+
+    if (entry.count >= maxRequests) {
+      res.status(429).json({ error: "Too many requests. Please try again later." });
+      return;
+    }
+
+    entry.count += 1;
+    next();
+  };
+}
+
+const readLimit = rateLimit(60, 60_000);   // 60 reads per minute
+const writeLimit = rateLimit(20, 60_000);  // 20 writes per minute
+
 // ── GET /api/stores ─────────────────────────────────────────────
 // Returns all store ratings created by the authenticated user.
-router.get("/", async (req: Request, res: Response) => {
+router.get("/", readLimit, async (req: Request, res: Response) => {
   try {
     const user_id = getUserId(req);
     if (!user_id) {
@@ -34,7 +63,7 @@ router.get("/", async (req: Request, res: Response) => {
 // Returns store ratings for the authenticated user AND their accepted friends.
 // Friend data is only returned for non-private users or when the current user
 // is friends with them (privacy enforced at the friendship level).
-router.get("/map", async (req: Request, res: Response) => {
+router.get("/map", readLimit, async (req: Request, res: Response) => {
   try {
     const user_id = getUserId(req);
     if (!user_id) {
@@ -79,7 +108,7 @@ router.get("/map", async (req: Request, res: Response) => {
 });
 
 // ── POST /api/stores ─────────────────────────────────────────────
-router.post("/", async (req: Request, res: Response) => {
+router.post("/", writeLimit, async (req: Request, res: Response) => {
   try {
     const user_id = getUserId(req);
     if (!user_id) {
@@ -125,7 +154,7 @@ router.post("/", async (req: Request, res: Response) => {
 });
 
 // ── PUT /api/stores/:id ──────────────────────────────────────────
-router.put("/:id", async (req: Request, res: Response) => {
+router.put("/:id", writeLimit, async (req: Request, res: Response) => {
   try {
     const user_id = getUserId(req);
     if (!user_id) {
@@ -190,7 +219,7 @@ router.put("/:id", async (req: Request, res: Response) => {
 });
 
 // ── DELETE /api/stores/:id ───────────────────────────────────────
-router.delete("/:id", async (req: Request, res: Response) => {
+router.delete("/:id", writeLimit, async (req: Request, res: Response) => {
   try {
     const user_id = getUserId(req);
     if (!user_id) {
