@@ -14,6 +14,7 @@ import networkIcon from "../assets/network.svg";
 import helpIcon from "../assets/help.svg";
 import hangerIcon from "../assets/hanger.svg";
 import alertIcon from "../assets/alert.svg";
+import storeIcon from "../assets/store.svg";
 import logo from "../assets/logo.png";
 
 export default function Layout() {
@@ -53,6 +54,7 @@ export default function Layout() {
     { to: "/outfits", label: "/outfits", icon: hangerIcon },
     { to: "/feed", label: "/feed", icon: networkIcon },
     { to: "/notifications", label: "/notifications", icon: alertIcon },
+    { to: "/stores", label: "/stores", icon: storeIcon },
     { to: "/friends", label: "/friends", icon: friendsIcon },
     { to: "/messages", label: "/messages", icon: messageIcon },
     { to: "/user/" + (username || ""), label: "/profile", icon: profileIcon },
