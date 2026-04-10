@@ -709,18 +709,6 @@ export default function Feed() {
                           </div>
                         )}
                         <div className="flex gap-1.5 relative">
-                          <input
-                            type="text"
-                            value={drafts[outfit.id] || ""}
-                            onChange={(e) =>
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [outfit.id]: e.target.value,
-                              }))
-                            }
-                            placeholder="Add a comment..."
-                            className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
-                          />
                           <div className="relative">
                             <button
                               type="button"
@@ -757,6 +745,18 @@ export default function Feed() {
                               />
                             )}
                           </div>
+                          <input
+                            type="text"
+                            value={drafts[outfit.id] || ""}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({
+                                ...prev,
+                                [outfit.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Add a comment..."
+                            className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                          />
                           <button
                             type="submit"
                             disabled={
