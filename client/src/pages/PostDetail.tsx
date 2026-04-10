@@ -34,7 +34,11 @@ export default function PostDetail() {
   const [commentGif, setCommentGif] = useState<string | null>(null);
   const [showGifPicker, setShowGifPicker] = useState(false);
 
-  const { data: outfit, isLoading, error } = useQuery({
+  const {
+    data: outfit,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: qk.outfitPost(id!),
     queryFn: () => fetchOutfitPost(id!),
     enabled: !!id,
@@ -132,21 +136,28 @@ export default function PostDetail() {
 
     socket.emit("join_outfit", id);
 
-    socket.on("outfit_update", (data: { outfit_id: string; likes_count: number; comments_count: number }) => {
-      if (data.outfit_id === id) {
-        queryClient.setQueryData(qk.outfitPost(id), (prev: any) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            likes_count: data.likes_count,
-            comments_count: data.comments_count,
-          };
-        });
-        // Invalidate all comments and replies for this outfit
-        queryClient.invalidateQueries({ queryKey: qk.comments(id) });
-        queryClient.invalidateQueries({ queryKey: ["comment_replies"] });
-      }
-    });
+    socket.on(
+      "outfit_update",
+      (data: {
+        outfit_id: string;
+        likes_count: number;
+        comments_count: number;
+      }) => {
+        if (data.outfit_id === id) {
+          queryClient.setQueryData(qk.outfitPost(id), (prev: any) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              likes_count: data.likes_count,
+              comments_count: data.comments_count,
+            };
+          });
+          // Invalidate all comments and replies for this outfit
+          queryClient.invalidateQueries({ queryKey: qk.comments(id) });
+          queryClient.invalidateQueries({ queryKey: ["comment_replies"] });
+        }
+      },
+    );
 
     return () => {
       socket.off("outfit_update");
@@ -174,13 +185,14 @@ export default function PostDetail() {
 
   return (
     <div className="max-w-[900px] mx-auto flex flex-col flex-1 min-h-0 w-full lg:px-0">
-      <div className={`xp-card flex flex-col overflow-hidden border border-[#aca899] flex-1 min-h-0 ${outfit.is_thread ? '' : 'lg:flex-row'}`}>
-        
+      <div
+        className={`xp-card flex flex-col overflow-hidden border border-[#aca899] flex-1 min-h-0 ${outfit.is_thread ? "" : "lg:flex-row"}`}
+      >
         {/* Left pane for Outfits — desktop only (lg+) */}
         {!outfit.is_thread && (
           <div className="hidden lg:flex relative w-full lg:w-[500px] items-center justify-center lg:border-r border-[#aca899] shrink-0 p-2 lg:p-6 lg:min-h-[500px] bg-xp-silver">
-            <button 
-              onClick={() => navigate(-1)} 
+            <button
+              onClick={() => navigate(-1)}
               className="absolute top-4 left-4 z-10 btn-xp text-xs px-3 py-1.5 flex items-center gap-1 font-semibold opacity-90 hover:opacity-100 shadow-md"
               aria-label="Go back"
             >
@@ -220,7 +232,6 @@ export default function PostDetail() {
 
         {/* Right Side (Outfits) / Bottom Section (Threads): Info & Comments */}
         <div className="flex bg-[#ece9d8] flex-col flex-1 min-w-0 min-h-0">
-          
           {/* Outfit Header — always visible (includes Back button on mobile) */}
           {!outfit.is_thread && (
             <div className="flex items-center gap-2 p-3 border-b border-[#aca899] bg-gradient-to-b from-[#f2f0e4] to-[#ece9d8] shrink-0">
@@ -277,13 +288,17 @@ export default function PostDetail() {
                       className="aspect-square rounded shadow-inner bg-xp-silver flex items-center justify-center overflow-hidden"
                     >
                       <img
-                        src={resolveImageSrc(item.thumbnail_url || item.image_data)}
+                        src={resolveImageSrc(
+                          item.thumbnail_url || item.image_data,
+                        )}
                         alt={item.name}
                         className="w-full h-full object-cover mix-blend-multiply"
                       />
                     </div>
                   ))}
-                  {Array.from({ length: Math.max(0, 4 - outfit.items.length) }).map((_, i) => (
+                  {Array.from({
+                    length: Math.max(0, 4 - outfit.items.length),
+                  }).map((_, i) => (
                     <div
                       key={`empty-${i}`}
                       className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
@@ -297,8 +312,8 @@ export default function PostDetail() {
             {outfit.is_thread && (
               <div className="p-4 md:p-6 border-b border-[#aca899] bg-[#f9f8f4] relative shrink-0">
                 <div className="flex justify-between items-start mb-4">
-                  <button 
-                    onClick={() => navigate(-1)} 
+                  <button
+                    onClick={() => navigate(-1)}
                     className="btn-xp text-xs px-3 py-1.5 inline-flex items-center gap-1 font-semibold opacity-90 hover:opacity-100 shadow-md"
                     aria-label="Go back"
                   >
@@ -309,7 +324,11 @@ export default function PostDetail() {
                     <div className="relative">
                       <button
                         onClick={() => {
-                          if (window.confirm("Are you sure you want to delete this thread?")) {
+                          if (
+                            window.confirm(
+                              "Are you sure you want to delete this thread?",
+                            )
+                          ) {
                             deleteMutation.mutate(outfit.id);
                           }
                         }}
@@ -321,7 +340,7 @@ export default function PostDetail() {
                     </div>
                   )}
                 </div>
-                
+
                 <div className="flex items-center gap-3 mb-4">
                   <Link to={`/user/${outfit.username}`} className="shrink-0">
                     <img
@@ -339,10 +358,19 @@ export default function PostDetail() {
                     />
                   </Link>
                   <div className="flex flex-col">
-                    <Link to={`/user/${outfit.username}`} className="font-bold text-base hover:underline truncate">
+                    <Link
+                      to={`/user/${outfit.username}`}
+                      className="font-bold text-base hover:underline truncate"
+                    >
                       {outfit.username}
                     </Link>
-                    <span className="text-xs text-xp-muted italic">{new Date(outfit.created_at).toLocaleDateString()} at {new Date(outfit.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span className="text-xs text-xp-muted italic">
+                      {new Date(outfit.created_at).toLocaleDateString()} at{" "}
+                      {new Date(outfit.created_at).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
                   </div>
                 </div>
 
@@ -351,57 +379,82 @@ export default function PostDetail() {
                 </p>
               </div>
             )}
-            
+
             <div className="p-4 space-y-4">
-            {/* Context/Post creation info as first comment */}
-            {!outfit.is_thread && (
-              <div className="flex items-start gap-3">
-                <Link to={`/user/${outfit.username}`} className="shrink-0">
-                  <img
-                    src={
-                      outfit.avatar_data
-                        ? resolveImageSrc(outfit.avatar_data)
-                        : profilePic
-                    }
-                    alt={outfit.username}
-                    className="w-8 h-8 rounded-full border border-[#aca899] object-cover"
-                  />
-                </Link>
-                <div className="flex-1">
-                  <p className="text-[13px] leading-relaxed">
-                    <Link to={`/user/${outfit.username}`} className="font-bold hover:underline">
-                      {outfit.username}
-                    </Link>{" "}
-                    created this outfit <span className="text-xs text-xp-muted italic">{new Date(outfit.created_at).toLocaleDateString()}</span>
-                  </p>
+              {/* Context/Post creation info as first comment */}
+              {!outfit.is_thread && (
+                <div className="flex items-start gap-3">
+                  <Link to={`/user/${outfit.username}`} className="shrink-0">
+                    <img
+                      src={
+                        outfit.avatar_data
+                          ? resolveImageSrc(outfit.avatar_data)
+                          : profilePic
+                      }
+                      alt={outfit.username}
+                      className="w-8 h-8 rounded-full border border-[#aca899] object-cover"
+                    />
+                  </Link>
+                  <div className="flex-1">
+                    <p className="text-[13px] leading-relaxed">
+                      <Link
+                        to={`/user/${outfit.username}`}
+                        className="font-bold hover:underline"
+                      >
+                        {outfit.username}
+                      </Link>{" "}
+                      created this outfit{" "}
+                      <span className="text-xs text-xp-muted italic">
+                        {new Date(outfit.created_at).toLocaleDateString()}
+                      </span>
+                    </p>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {!outfit.is_thread && <hr className="border-[#aca899] opacity-30" />}
+              {!outfit.is_thread && (
+                <hr className="border-[#aca899] opacity-30" />
+              )}
 
-            {commentsLoading ? (
-              <p className="text-xs text-xp-muted italic text-center">Loading comments...</p>
-            ) : comments && comments.length > 0 ? (
-              comments.map((comment) => (
-                <CommentThread
-                  key={comment.id}
-                  comment={comment}
-                  outfitId={outfit.id}
-                  outfitOwnerId={outfit.user_id}
-                  currentUsername={username || ""}
-                  onReplySubmit={(parentId: string | undefined, body: string, gifUrl?: string) =>
-                    commentMutation.mutate({ outfit_id: outfit.id, body, parent_id: parentId, gif_url: gifUrl })
-                  }
-                  onDeleted={() => {
-                    queryClient.invalidateQueries({ queryKey: qk.comments(outfit.id) });
-                    queryClient.invalidateQueries({ queryKey: qk.outfitPost(outfit.id) });
-                  }}
-                />
-              ))
-            ) : (
-              <p className="text-xs text-xp-muted italic text-center py-4">No comments yet</p>
-            )}
+              {commentsLoading ? (
+                <p className="text-xs text-xp-muted italic text-center">
+                  Loading comments...
+                </p>
+              ) : comments && comments.length > 0 ? (
+                comments.map((comment) => (
+                  <CommentThread
+                    key={comment.id}
+                    comment={comment}
+                    outfitId={outfit.id}
+                    isOutfitOwner={outfit.username === (username || "")}
+                    currentUsername={username || ""}
+                    onReplySubmit={(
+                      parentId: string | undefined,
+                      body: string,
+                      gifUrl?: string,
+                    ) =>
+                      commentMutation.mutate({
+                        outfit_id: outfit.id,
+                        body,
+                        parent_id: parentId,
+                        gif_url: gifUrl,
+                      })
+                    }
+                    onDeleted={() => {
+                      queryClient.invalidateQueries({
+                        queryKey: qk.comments(outfit.id),
+                      });
+                      queryClient.invalidateQueries({
+                        queryKey: qk.outfitPost(outfit.id),
+                      });
+                    }}
+                  />
+                ))
+              ) : (
+                <p className="text-xs text-xp-muted italic text-center py-4">
+                  No comments yet
+                </p>
+              )}
             </div>
           </div>
 
@@ -414,11 +467,11 @@ export default function PostDetail() {
                 className="hover:scale-110 transition-transform disabled:opacity-50 text-xl"
                 title={outfit.liked_by_me ? "Unlike" : "Like"}
               >
-                {!outfit.liked_by_me ? 
+                {!outfit.liked_by_me ? (
                   <svg className="w-6 h-6" viewBox="0 0 32 32">
                     <path d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885zM8.999 1.567c-2.392 0-4.5 0.715-6.255 2.469-3.659 3.649-3.659 9.566 0 13.217 1.045 1.045 11.183 12.323 11.183 12.323 0.578 0.578 1.336 0.865 2.093 0.865s1.512-0.287 2.091-0.865c0 0 11.090-11.97 11.208-12.089 3.657-3.652 3.657-9.57 0-13.219-1.816-1.813-3.845-2.712-6.319-2.712-2.364 0-5 1.885-6.969 3.885-2.031-2-4.585-3.874-7.031-3.874v0z"></path>
-                  </svg> 
-                : 
+                  </svg>
+                ) : (
                   <svg className="w-6 h-6" viewBox="0 0 32 32">
                     <path
                       d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885"
@@ -426,10 +479,10 @@ export default function PostDetail() {
                       stroke="black"
                     ></path>
                   </svg>
-                }
+                )}
               </button>
             </div>
-            
+
             <p className="text-xs font-bold mb-3">
               {outfit.likes_count} like{outfit.likes_count !== 1 && "s"}
             </p>
@@ -437,7 +490,11 @@ export default function PostDetail() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!commentDraft.trim() && !commentGif) return;
-                commentMutation.mutate({ outfit_id: outfit.id, body: commentDraft.trim(), gif_url: commentGif || undefined });
+                commentMutation.mutate({
+                  outfit_id: outfit.id,
+                  body: commentDraft.trim(),
+                  gif_url: commentGif || undefined,
+                });
               }}
               className="flex flex-col gap-2"
             >
@@ -455,7 +512,10 @@ export default function PostDetail() {
                     aria-label="Remove GIF"
                   >
                     <svg className="w-2 h-2" viewBox="0 0 32 32">
-                      <path d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z" fill="currentColor"></path>
+                      <path
+                        d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z"
+                        fill="currentColor"
+                      ></path>
                     </svg>
                   </button>
                 </div>
@@ -491,7 +551,10 @@ export default function PostDetail() {
                 />
                 <button
                   type="submit"
-                  disabled={(!commentDraft.trim() && !commentGif) || commentMutation.isPending}
+                  disabled={
+                    (!commentDraft.trim() && !commentGif) ||
+                    commentMutation.isPending
+                  }
                   className="btn-xp text-sm py-2 px-4 font-bold text-xp-blue disabled:opacity-50"
                 >
                   Post

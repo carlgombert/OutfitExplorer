@@ -36,7 +36,7 @@ function resolveImageSrc(pathOrDataUrl?: string) {
 
 interface FeedCommentSectionProps {
   outfitId: string;
-  outfitOwnerId: string;
+  isOutfitOwner: boolean;
   currentUsername: string;
   onReplySubmit: (
     outfitId: string,
@@ -49,7 +49,7 @@ interface FeedCommentSectionProps {
 
 function FeedCommentSection({
   outfitId,
-  outfitOwnerId,
+  isOutfitOwner,
   currentUsername,
   onReplySubmit,
   onDeleted,
@@ -77,7 +77,7 @@ function FeedCommentSection({
           key={c.id}
           comment={c}
           outfitId={outfitId}
-          outfitOwnerId={outfitOwnerId}
+          isOutfitOwner={isOutfitOwner}
           currentUsername={currentUsername}
           onReplySubmit={(parentId, body, gifUrl) =>
             onReplySubmit(outfitId, parentId, body, gifUrl)
@@ -664,7 +664,7 @@ export default function Feed() {
                     <div className="border-t border-[#aca899] pt-2 space-y-2">
                       <FeedCommentSection
                         outfitId={outfit.id}
-                        outfitOwnerId={outfit.user_id}
+                        isOutfitOwner={outfit.username === (username || "")}
                         currentUsername={username || ""}
                         onReplySubmit={handleReplySubmit}
                         onDeleted={() =>

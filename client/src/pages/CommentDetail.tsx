@@ -1,5 +1,10 @@
 import { useState, useEffect } from "react";
-import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  useParams,
+  Link,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import {
@@ -28,7 +33,7 @@ export default function CommentDetail() {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const shouldReply = searchParams.get("reply") === "true";
-  
+
   const { username } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -37,7 +42,11 @@ export default function CommentDetail() {
   const [commentGif, setCommentGif] = useState<string | null>(null);
   const [showGifPicker, setShowGifPicker] = useState(false);
 
-  const { data: comment, isLoading, error } = useQuery({
+  const {
+    data: comment,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: qk.comment(id!),
     queryFn: () => fetchComment(id!),
     enabled: !!id,
@@ -90,7 +99,9 @@ export default function CommentDetail() {
   const deleteMutation = useMutation({
     mutationFn: (commentId: string) => deleteOutfitComment(commentId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: qk.comments(comment?.outfit_id!) });
+      queryClient.invalidateQueries({
+        queryKey: qk.comments(comment?.outfit_id!),
+      });
       navigate(-1);
     },
   });
@@ -115,7 +126,9 @@ export default function CommentDetail() {
       queryClient.invalidateQueries({ queryKey: qk.commentReplies(id!) });
       // If we replied to a nested comment, invalidate its replies specifically
       if (variables.parent_id && variables.parent_id !== id) {
-        queryClient.invalidateQueries({ queryKey: qk.commentReplies(variables.parent_id) });
+        queryClient.invalidateQueries({
+          queryKey: qk.commentReplies(variables.parent_id),
+        });
       }
     },
   });
@@ -182,16 +195,13 @@ export default function CommentDetail() {
   return (
     <div className="max-w-[900px] mx-auto flex flex-col flex-1 min-h-0 w-full lg:px-0">
       <div className="xp-card flex flex-col overflow-hidden border border-[#aca899] flex-1 min-h-0">
-        
         <div className="flex bg-[#ece9d8] flex-col flex-1 min-w-0 min-h-0">
-          
           {/* Main Content Pane */}
           <div className="flex-1 overflow-y-auto bg-white/50 min-h-0">
-            
             <div className="p-4 md:p-6 border-b border-[#aca899] bg-[#f9f8f4] relative shrink-0">
               <div className="flex justify-between items-start mb-4">
-                <button 
-                  onClick={() => navigate(-1)} 
+                <button
+                  onClick={() => navigate(-1)}
                   className="btn-xp text-xs px-3 py-1.5 inline-flex items-center gap-1 font-semibold opacity-90 hover:opacity-100 shadow-md"
                   aria-label="Go back"
                 >
@@ -212,7 +222,7 @@ export default function CommentDetail() {
                   </button>
                 )}
               </div>
-              
+
               <div className="flex items-center gap-3 mb-4">
                 <Link to={`/user/${comment.username}`} className="shrink-0">
                   <img
@@ -230,11 +240,18 @@ export default function CommentDetail() {
                   />
                 </Link>
                 <div className="flex flex-col">
-                  <Link to={`/user/${comment.username}`} className="font-bold text-base hover:underline truncate">
+                  <Link
+                    to={`/user/${comment.username}`}
+                    className="font-bold text-base hover:underline truncate"
+                  >
                     {comment.username}
                   </Link>
                   <span className="text-xs text-xp-muted italic">
-                    {new Date(comment.created_at).toLocaleDateString()} at {new Date(comment.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {new Date(comment.created_at).toLocaleDateString()} at{" "}
+                    {new Date(comment.created_at).toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </span>
                 </div>
               </div>
@@ -242,8 +259,14 @@ export default function CommentDetail() {
               <div className="space-y-3">
                 {comment.parent_id && comment.parent_username && (
                   <div className="text-[13px] text-xp-muted italic">
-                    <Link to={`/comment/${comment.parent_id}`} className="hover:underline text-xp-blue">
-                      Replying to <span className="font-bold">@{comment.parent_username}</span>
+                    <Link
+                      to={`/comment/${comment.parent_id}`}
+                      className="hover:underline text-xp-blue"
+                    >
+                      Replying to{" "}
+                      <span className="font-bold">
+                        @{comment.parent_username}
+                      </span>
                     </Link>
                   </div>
                 )}
@@ -269,29 +292,48 @@ export default function CommentDetail() {
 
             {/* Replies Section */}
             <div className="p-4 space-y-4">
-              <h3 className="text-xs font-bold text-xp-muted uppercase tracking-wider mb-2">Replies</h3>
+              <h3 className="text-xs font-bold text-xp-muted uppercase tracking-wider mb-2">
+                Replies
+              </h3>
               {repliesLoading ? (
-                <p className="text-xs text-xp-muted italic text-center">Loading replies...</p>
+                <p className="text-xs text-xp-muted italic text-center">
+                  Loading replies...
+                </p>
               ) : replies.length > 0 ? (
                 replies.map((reply) => (
                   <CommentThread
                     key={reply.id}
                     comment={reply}
                     outfitId={comment.outfit_id}
-                    outfitOwnerId={""} 
+                    isOutfitOwner={false}
                     currentUsername={username || ""}
                     isReply={false}
-                    onReplySubmit={(parentId: string, body: string, gifUrl?: string) =>
-                      commentMutation.mutate({ outfit_id: comment.outfit_id, body, parent_id: parentId, gif_url: gifUrl })
+                    onReplySubmit={(
+                      parentId: string,
+                      body: string,
+                      gifUrl?: string,
+                    ) =>
+                      commentMutation.mutate({
+                        outfit_id: comment.outfit_id,
+                        body,
+                        parent_id: parentId,
+                        gif_url: gifUrl,
+                      })
                     }
                     onDeleted={() => {
-                      queryClient.invalidateQueries({ queryKey: qk.commentReplies(id!) });
-                      queryClient.invalidateQueries({ queryKey: qk.comment(id!) });
+                      queryClient.invalidateQueries({
+                        queryKey: qk.commentReplies(id!),
+                      });
+                      queryClient.invalidateQueries({
+                        queryKey: qk.comment(id!),
+                      });
                     }}
                   />
                 ))
               ) : (
-                <p className="text-xs text-xp-muted italic text-center py-4">No replies yet</p>
+                <p className="text-xs text-xp-muted italic text-center py-4">
+                  No replies yet
+                </p>
               )}
             </div>
           </div>
@@ -305,11 +347,17 @@ export default function CommentDetail() {
                 className="hover:scale-110 transition-transform disabled:opacity-50 text-xl"
                 title={comment.liked_by_me ? "Unlike" : "Like"}
               >
-                {!comment.liked_by_me ? 
-                  <svg className="w-6 h-6 fill-none stroke-current" viewBox="0 0 32 32">
-                    <path strokeWidth="2" d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885z"></path>
-                  </svg> 
-                : 
+                {!comment.liked_by_me ? (
+                  <svg
+                    className="w-6 h-6 fill-none stroke-current"
+                    viewBox="0 0 32 32"
+                  >
+                    <path
+                      strokeWidth="2"
+                      d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885z"
+                    ></path>
+                  </svg>
+                ) : (
                   <svg className="w-6 h-6" viewBox="0 0 32 32">
                     <path
                       d="M8.999 3.567c0.98 0 2.753 0.469 5.628 3.301l1.425 1.403 1.404-1.426c1.996-2.028 4.12-3.288 5.543-3.288 1.919 0 3.432 0.656 4.907 2.128 1.39 1.386 2.156 3.23 2.156 5.191 0.001 1.962-0.764 3.807-2.169 5.209-0.114 0.116-6.156 6.634-11.218 12.097-0.238 0.227-0.511 0.26-0.656 0.26-0.143 0-0.412-0.032-0.65-0.253-1.233-1.372-10.174-11.313-11.213-12.351-1.391-1.388-2.157-3.233-2.157-5.194s0.766-3.804 2.158-5.192c1.353-1.352 2.937-1.885 4.842-1.885"
@@ -318,10 +366,10 @@ export default function CommentDetail() {
                       strokeWidth="1"
                     ></path>
                   </svg>
-                }
+                )}
               </button>
             </div>
-            
+
             <p className="text-xs font-bold mb-3">
               {comment.likes_count} like{comment.likes_count !== 1 && "s"}
             </p>
@@ -329,7 +377,12 @@ export default function CommentDetail() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!commentDraft.trim() && !commentGif) return;
-                commentMutation.mutate({ outfit_id: comment.outfit_id, body: commentDraft.trim(), parent_id: comment.id, gif_url: commentGif || undefined });
+                commentMutation.mutate({
+                  outfit_id: comment.outfit_id,
+                  body: commentDraft.trim(),
+                  parent_id: comment.id,
+                  gif_url: commentGif || undefined,
+                });
               }}
               className="flex flex-col gap-2"
             >
@@ -347,7 +400,10 @@ export default function CommentDetail() {
                     aria-label="Remove GIF"
                   >
                     <svg className="w-2 h-2" viewBox="0 0 32 32">
-                      <path d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z" fill="currentColor"></path>
+                      <path
+                        d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z"
+                        fill="currentColor"
+                      ></path>
                     </svg>
                   </button>
                 </div>
@@ -383,7 +439,10 @@ export default function CommentDetail() {
                 />
                 <button
                   type="submit"
-                  disabled={(!commentDraft.trim() && !commentGif) || commentMutation.isPending}
+                  disabled={
+                    (!commentDraft.trim() && !commentGif) ||
+                    commentMutation.isPending
+                  }
                   className="btn-xp text-sm py-2 px-4 font-bold text-xp-blue disabled:opacity-50"
                 >
                   Reply

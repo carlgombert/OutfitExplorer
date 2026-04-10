@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -23,6 +23,21 @@ function resolveImageSrc(pathOrDataUrl?: string) {
 function GifDisplay({ gifUrl }: { gifUrl: string }) {
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
+  const [didReplay, setDidReplay] = useState(false);
+  const [src, setSrc] = useState(gifUrl);
+
+  useEffect(() => {
+    setLoaded(false);
+    setErrored(false);
+    setDidReplay(false);
+    setSrc(gifUrl);
+  }, [gifUrl]);
+
+  function withCacheBust(url: string) {
+    const sep = url.includes("?") ? "&" : "?";
+    return `${url}${sep}replay=${Date.now()}`;
+  }
+
   if (errored) return null;
   return (
     <div className="mt-1 relative inline-block max-w-[180px]">
@@ -30,12 +45,19 @@ function GifDisplay({ gifUrl }: { gifUrl: string }) {
         <div className="w-[180px] h-[100px] rounded bg-[#ece9d8] animate-pulse" />
       )}
       <img
-        src={gifUrl}
+        src={src}
         alt="GIF"
         className={`rounded border border-[#aca899] max-w-[180px] max-h-[180px] object-contain ${loaded ? "block" : "hidden"}`}
         loading="lazy"
         decoding="async"
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          if (!didReplay) {
+            setDidReplay(true);
+            setSrc(withCacheBust(gifUrl));
+            return;
+          }
+          setLoaded(true);
+        }}
         onError={() => setErrored(true)}
       />
     </div>
@@ -56,7 +78,7 @@ function timeAgo(dateStr: string) {
 interface CommentRowProps {
   comment: OutfitComment;
   outfitId?: string;
-  outfitOwnerId: string;
+  isOutfitOwner: boolean;
   currentUsername: string;
   isReply?: boolean;
   onReply?: () => void;
@@ -65,7 +87,7 @@ interface CommentRowProps {
 
 function CommentRow({
   comment,
-  outfitOwnerId,
+  isOutfitOwner,
   currentUsername,
   isReply,
   onReply,
@@ -80,8 +102,7 @@ function CommentRow({
 
   // Can delete if: you wrote the comment, OR you own the outfit, AND it's not already deleted
   const canDelete =
-    !isDeleted &&
-    (comment.user_id === outfitOwnerId || comment.username === currentUsername);
+    !isDeleted && (comment.username === currentUsername || isOutfitOwner);
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteOutfitComment(comment.id),
@@ -180,6 +201,33 @@ function CommentRow({
         </div>
       </div>
 
+      {/* Three-dot menu */}
+      {canDelete && (
+        <div className="relative">
+          <button
+            onClick={() => setShowMenu((v) => !v)}
+            className="opacity-0 group-hover/comment:opacity-100 transition-opacity text-xp-muted hover:text-black text-sm px-1 py-0.5 rounded"
+            title="More"
+          >
+            ⋯
+          </button>
+          {showMenu && (
+            <div className="absolute right-0 top-5 z-20 bg-white border border-[#aca899] rounded shadow-md min-w-[80px]">
+              <button
+                onClick={() => {
+                  setShowMenu(false);
+                  deleteMutation.mutate();
+                }}
+                disabled={deleteMutation.isPending}
+                className="block w-full text-left px-3 py-1.5 text-xs text-red-600 font-semibold hover:bg-red-50"
+              >
+                {deleteMutation.isPending ? "..." : "Delete"}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div
         className={`flex flex-col items-center shrink-0 pr-1 ${hasGif ? "self-center" : "self-start mt-0.5"}`}
       >
@@ -217,33 +265,6 @@ function CommentRow({
           </button>
         )}
       </div>
-
-      {/* Three-dot menu */}
-      {canDelete && (
-        <div className="relative">
-          <button
-            onClick={() => setShowMenu((v) => !v)}
-            className="opacity-0 group-hover/comment:opacity-100 transition-opacity text-xp-muted hover:text-black text-sm px-1 py-0.5 rounded"
-            title="More"
-          >
-            ⋯
-          </button>
-          {showMenu && (
-            <div className="absolute right-0 top-5 z-20 bg-white border border-[#aca899] rounded shadow-md min-w-[80px]">
-              <button
-                onClick={() => {
-                  setShowMenu(false);
-                  deleteMutation.mutate();
-                }}
-                disabled={deleteMutation.isPending}
-                className="block w-full text-left px-3 py-1.5 text-xs text-red-600 font-semibold hover:bg-red-50"
-              >
-                {deleteMutation.isPending ? "..." : "Delete"}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -251,7 +272,7 @@ function CommentRow({
 interface CommentThreadProps {
   comment: OutfitComment;
   outfitId: string;
-  outfitOwnerId: string;
+  isOutfitOwner: boolean;
   currentUsername: string;
   isReply?: boolean;
   onReplySubmit: (parentId: string, body: string, gifUrl?: string) => void;
@@ -261,7 +282,7 @@ interface CommentThreadProps {
 export default function CommentThread({
   comment,
   outfitId,
-  outfitOwnerId,
+  isOutfitOwner,
   currentUsername,
   isReply,
   onReplySubmit,
@@ -311,7 +332,7 @@ export default function CommentThread({
       <CommentRow
         comment={comment}
         outfitId={outfitId}
-        outfitOwnerId={outfitOwnerId}
+        isOutfitOwner={isOutfitOwner}
         currentUsername={currentUsername}
         onReply={openReply}
         onDeleted={onDeleted}
@@ -346,7 +367,7 @@ export default function CommentThread({
                 key={reply.id}
                 comment={reply}
                 outfitId={outfitId}
-                outfitOwnerId={outfitOwnerId}
+                isOutfitOwner={isOutfitOwner}
                 currentUsername={currentUsername}
                 isReply={true} // Children of an expanded thread now force navigation next
                 onReplySubmit={onReplySubmit}
