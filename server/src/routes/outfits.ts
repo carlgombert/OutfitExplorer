@@ -161,8 +161,8 @@ router.get("/", async (req: Request, res: Response) => {
       FROM all_outfits o
       LEFT JOIN LATERAL (
         SELECT COALESCE(
-          jsonb_agg(
-            jsonb_build_object(
+          json_agg(
+            json_build_object(
               'id',            ci.id,
               'name',          ci.name,
               'category',      ci.category,
@@ -172,7 +172,7 @@ router.get("/", async (req: Request, res: Response) => {
               'position',      oi.position
             ) ORDER BY oi.position
           ),
-          '[]'::jsonb
+          '[]'::json
         ) AS items_json
         FROM outfit_items oi
         JOIN clothing_items ci ON ci.id = oi.clothing_item_id
@@ -362,8 +362,8 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
        o.created_at,
        o.updated_at,
        COALESCE(
-         jsonb_agg(
-           jsonb_build_object(
+         json_agg(
+           json_build_object(
              'id',         ci.id,
              'name',       ci.name,
              'category',   ci.category,
@@ -373,7 +373,7 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
-         '[]'::jsonb
+         '[]'
        ) AS items
      FROM outfits o
      LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
@@ -617,25 +617,34 @@ router.post("/comment/:id", async (req: Request, res: Response) => {
     await parseMentionsAndNotify(body.trim(), user_id, id as string, comment.id as string, notifiedAuthorId);
   }
 
-  const userResult = await pool.query(
-    `SELECT id AS user_id, username, COALESCE(avatar_thumbnail_data, avatar_data) AS avatar_data, avatar_thumbnail_key, avatar_key FROM users WHERE id = $1`,
-    [user_id],
-  );
+  await Promise.all([
+    deleteCacheByPrefix(`outfits:comments:${id}`),
+    deleteCacheByPrefix("outfits:friends:"),
+  ]);
 
-  const mappedUser = applyAvatarUrl({ ...userResult.rows[0] });
+  const [userResult, counts] = await Promise.all([
+    pool.query(
+      `SELECT username,
+              COALESCE(avatar_thumbnail_data, avatar_data) AS avatar_data,
+              avatar_thumbnail_key,
+              avatar_key
+       FROM users
+       WHERE id = $1`,
+      [user_id],
+    ),
+    pool.query(
+      `SELECT
+         COALESCE((SELECT COUNT(*) FROM outfit_likes WHERE outfit_id = $1), 0)::int AS likes_count,
+         COALESCE((SELECT COUNT(*) FROM outfit_comments WHERE outfit_id = $1), 0)::int AS comments_count`,
+      [id],
+    ),
+  ]);
 
-  await deleteCacheByPrefix(`outfits:comments:${id}`);
-  await deleteCacheByPrefix("outfits:friends:");
+  const mappedUser =
+    userResult.rows.length > 0 ? applyAvatarUrl({ ...userResult.rows[0] }) : undefined;
 
-  // Emit real-time update
   const io = req.app.get("io");
   if (io) {
-    const counts = await pool.query(
-      `SELECT 
-         (SELECT COUNT(*) FROM outfit_likes WHERE outfit_id = $1)::int AS likes_count,
-         (SELECT COUNT(*) FROM outfit_comments WHERE outfit_id = $1)::int AS comments_count`,
-      [id],
-    );
     io.to(`outfit:${id}`).emit("outfit_update", {
       outfit_id: id,
       likes_count: counts.rows[0].likes_count,
@@ -663,7 +672,7 @@ router.delete("/comment/:commentId", async (req: Request, res: Response) => {
 
     // Fetch the comment
     const commentResult = await pool.query(
-      `SELECT oc.id, oc.user_id, oc.outfit_id, oc.parent_id, oc.reply_count
+      `SELECT oc.id, oc.user_id, oc.outfit_id, oc.parent_id
        FROM outfit_comments oc
        WHERE oc.id = $1`,
       [commentId],
@@ -688,90 +697,21 @@ router.delete("/comment/:commentId", async (req: Request, res: Response) => {
       return;
     }
 
-    if (comment.reply_count > 0) {
-      // Tombstone logic: preserve the row for context since it has replies
+    // If deleting a reply, decrement parent's reply_count
+    if (comment.parent_id) {
       await pool.query(
-        `UPDATE outfit_comments SET body = '(deleted)' WHERE id = $1`,
-        [commentId]
+        `UPDATE outfit_comments SET reply_count = GREATEST(0, reply_count - 1) WHERE id = $1`,
+        [comment.parent_id],
       );
-    } else {
-      // Leaf node deletion logic
-      if (comment.parent_id) {
-        // Decrement all ancestors by 1
-        await pool.query(
-          `WITH RECURSIVE ancestors AS (
-            SELECT id, parent_id FROM outfit_comments WHERE id = $1
-            UNION ALL
-            SELECT oc.id, oc.parent_id FROM outfit_comments oc
-            JOIN ancestors a ON a.parent_id = oc.id
-          )
-          UPDATE outfit_comments SET reply_count = GREATEST(0, reply_count - 1)
-          WHERE id IN (SELECT id FROM ancestors)`,
-          [comment.parent_id],
-        );
-
-        // Refresh parent cache
-        await deleteCacheByPrefix(`outfits:comments:replies:${comment.parent_id}`);
-      }
-
-      // Delete the leaf comment
-      await pool.query(`DELETE FROM outfit_comments WHERE id = $1`, [commentId]);
-
-      // Recursive Cleanup: if parent is now an empty tombstone, purge it too
-      let currentParentId = comment.parent_id;
-      while (currentParentId) {
-        const parentRes = await pool.query(
-          `SELECT id, user_id, reply_count, parent_id FROM outfit_comments WHERE id = $1`,
-          [currentParentId]
-        );
-        if (parentRes.rows.length === 0) break;
-        const p = parentRes.rows[0];
-
-        if (p.user_id === null && p.reply_count === 0) {
-          // It's an empty tombstone - delete it
-          const grandParentId = p.parent_id;
-          if (grandParentId) {
-            // Decrement grandparent and all further ancestors
-            await pool.query(
-              `WITH RECURSIVE higher_ancestors AS (
-                SELECT id, parent_id FROM outfit_comments WHERE id = $1
-                UNION ALL
-                SELECT oc.id, oc.parent_id FROM outfit_comments oc
-                JOIN higher_ancestors ha ON ha.parent_id = oc.id
-              )
-              UPDATE outfit_comments SET reply_count = GREATEST(0, reply_count - 1)
-              WHERE id IN (SELECT id FROM higher_ancestors)`,
-              [grandParentId],
-            );
-          }
-          await pool.query(`DELETE FROM outfit_comments WHERE id = $1`, [p.id]);
-          currentParentId = grandParentId;
-        } else {
-          break;
-        }
-      }
     }
+
+    // Delete the comment (replies cascade-delete via FK)
+    await pool.query(`DELETE FROM outfit_comments WHERE id = $1`, [commentId]);
 
     await Promise.all([
       deleteCacheByPrefix(`outfits:comments:${comment.outfit_id}`),
       deleteCacheByPrefix("outfits:friends:"),
     ]);
-
-    // Emit real-time update
-    const io = req.app.get("io");
-    if (io) {
-      const counts = await pool.query(
-        `SELECT 
-           (SELECT COUNT(*) FROM outfit_likes WHERE outfit_id = $1)::int AS likes_count,
-           (SELECT COUNT(*) FROM outfit_comments WHERE outfit_id = $1)::int AS comments_count`,
-        [comment.outfit_id],
-      );
-      io.to(`outfit:${comment.outfit_id}`).emit("outfit_update", {
-        outfit_id: comment.outfit_id,
-        likes_count: counts.rows[0].likes_count,
-        comments_count: counts.rows[0].comments_count,
-      });
-    }
 
     res.status(204).send();
   } catch (err) {
@@ -820,22 +760,6 @@ router.post("/comment/:commentId/like", async (req: Request, res: Response) => {
       comment.rows[0].outfit_id,
       commentId as string,
     );
-  }
-
-  // Emit real-time update
-  const io = req.app.get("io");
-  if (io) {
-    const counts = await pool.query(
-      `SELECT 
-         (SELECT COUNT(*) FROM outfit_likes WHERE outfit_id = $1)::int AS likes_count,
-         (SELECT COUNT(*) FROM outfit_comments WHERE outfit_id = $1)::int AS comments_count`,
-      [comment.rows[0].outfit_id],
-    );
-    io.to(`outfit:${comment.rows[0].outfit_id}`).emit("outfit_update", {
-      outfit_id: comment.rows[0].outfit_id,
-      likes_count: counts.rows[0].likes_count,
-      comments_count: counts.rows[0].comments_count,
-    });
   }
 
   res.status(201).json({ liked: true });
@@ -889,73 +813,74 @@ router.get("/:id/post", async (req: Request, res: Response) => {
 
   const { id } = req.params;
 
-  const [baseResult, itemsResult] = await Promise.all([
-    pool.query(
-      `WITH friend_ids AS (
-        SELECT requester_id AS id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
-        UNION
-        SELECT addressee_id AS id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
-        UNION
-        SELECT $1::uuid AS id
-      )
-      SELECT
-        o.id,
-        o.user_id,
-        o.name,
-        o.body,
-        o.is_thread,
-        o.created_at,
-        1 AS total_count,
-        u.username,
-        CASE
-          WHEN u.avatar_thumbnail_key IS NOT NULL OR u.avatar_key IS NOT NULL THEN NULL
-          ELSE COALESCE(u.avatar_thumbnail_data, u.avatar_data)
-        END AS avatar_data,
-        u.avatar_thumbnail_key,
-        u.avatar_key,
-        COALESCE((SELECT COUNT(*) FROM outfit_likes ol WHERE ol.outfit_id = o.id), 0)::int AS likes_count,
-        EXISTS(SELECT 1 FROM outfit_likes ol WHERE ol.outfit_id = o.id AND ol.user_id = $1) AS liked_by_me,
-        COALESCE((SELECT COUNT(*) FROM outfit_comments oc WHERE oc.outfit_id = o.id), 0)::int AS comments_count
-      FROM outfits o
-      JOIN users u ON u.id = o.user_id
-      WHERE o.id = $2
-        AND (
-          u.is_private = FALSE
-          OR o.user_id IN (SELECT id FROM friend_ids)
-        )`,
-      [user_id, id],
-    ),
+  const baseResult = await pool.query(
+    `WITH friend_ids AS (
+       SELECT requester_id AS id FROM friendships WHERE addressee_id = $1 AND status = 'accepted'
+       UNION
+       SELECT addressee_id AS id FROM friendships WHERE requester_id = $1 AND status = 'accepted'
+       UNION
+       SELECT $1::uuid AS id
+     )
+     SELECT
+       o.id,
+       o.user_id,
+       o.name,
+       o.body,
+       o.is_thread,
+       o.created_at,
+       1 AS total_count,
+       u.username,
+       CASE
+         WHEN u.avatar_thumbnail_key IS NOT NULL OR u.avatar_key IS NOT NULL THEN NULL
+         ELSE COALESCE(u.avatar_thumbnail_data, u.avatar_data)
+       END AS avatar_data,
+       u.avatar_thumbnail_key,
+       u.avatar_key,
+       COALESCE((SELECT COUNT(*) FROM outfit_likes ol WHERE ol.outfit_id = o.id), 0)::int AS likes_count,
+       EXISTS(SELECT 1 FROM outfit_likes ol WHERE ol.outfit_id = o.id AND ol.user_id = $1) AS liked_by_me,
+       COALESCE((SELECT COUNT(*) FROM outfit_comments oc WHERE oc.outfit_id = o.id), 0)::int AS comments_count
+     FROM outfits o
+     JOIN users u ON u.id = o.user_id
+     WHERE o.id = $2
+       AND (
+         u.is_private = FALSE
+         OR o.user_id IN (SELECT id FROM friend_ids)
+       )`,
+    [user_id, id]
+  );
+
+  if (baseResult.rows.length === 0) {
+    res.status(404).json({ error: "Outfit not found or access denied" });
+    return;
+  }
+
+  const [itemsResult] = await Promise.all([
     pool.query(
       `SELECT
          oi.outfit_id,
          COALESCE(
            jsonb_agg(
              jsonb_build_object(
-               'id',            ci.id,
-               'name',          ci.name,
-               'category',      ci.category,
-               'image_data',    NULL,
+               'id', ci.id,
+               'name', ci.name,
+               'category', ci.category,
+               'image_data', NULL,
                'thumbnail_url', '/api/items/' || ci.id || '/thumbnail',
-               'image_url',     '/api/items/' || ci.id || '/image',
+               'image_url', '/api/items/' || ci.id || '/image',
                'thumbnail_key', ci.thumbnail_key,
-               'image_key',     ci.image_key,
-               'position',      oi.position
+               'image_key', ci.image_key,
+               'position', oi.position
              ) ORDER BY oi.position ASC
            ),
            '[]'::jsonb
          ) AS items_json
-      FROM outfit_items oi
-      JOIN clothing_items ci ON ci.id = oi.clothing_item_id
-      WHERE oi.outfit_id = $1
-      GROUP BY oi.outfit_id`,
+       FROM outfit_items oi
+       JOIN clothing_items ci ON ci.id = oi.clothing_item_id
+       WHERE oi.outfit_id = $1
+       GROUP BY oi.outfit_id`,
       [id],
     ),
   ]);
-
-  if (baseResult.rows.length === 0) {
-    res.status(404).json({ error: "Outfit not found or access denied" });
-    return;
-  }
 
   const outfit = applyAvatarUrl({
     ...baseResult.rows[0],
@@ -983,8 +908,8 @@ router.get("/:id", async (req: Request, res: Response) => {
        o.created_at,
        o.updated_at,
        COALESCE(
-         jsonb_agg(
-           jsonb_build_object(
+         json_agg(
+           json_build_object(
              'id',         ci.id,
              'name',       ci.name,
              'category',   ci.category,
@@ -994,7 +919,7 @@ router.get("/:id", async (req: Request, res: Response) => {
              'position',   oi.position
            ) ORDER BY oi.position
          ) FILTER (WHERE ci.id IS NOT NULL),
-         '[]'::jsonb
+         '[]'
        ) AS items
      FROM outfits o
      LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
@@ -1024,10 +949,6 @@ router.delete("/:id", async (req: Request, res: Response) => {
   const { id } = req.params;
 
   await pool.query("DELETE FROM outfit_items WHERE outfit_id = $1", [id]);
-  await pool.query("DELETE FROM outfit_likes WHERE outfit_id = $1", [id]);
-  await pool.query("DELETE FROM outfit_comments WHERE outfit_id = $1", [id]);
-  await pool.query("DELETE FROM notifications WHERE outfit_id = $1", [id]);
-  await pool.query("DELETE FROM calendar_entries WHERE outfit_id = $1", [id]);
 
   await pool.query("DELETE FROM outfits WHERE id = $1 AND user_id = $2", [id, user_id]);
 

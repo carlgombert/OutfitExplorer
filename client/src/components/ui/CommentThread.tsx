@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -21,43 +21,36 @@ function resolveImageSrc(pathOrDataUrl?: string) {
 }
 
 function GifDisplay({ gifUrl }: { gifUrl: string }) {
+  const imgRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
-  const [didReplay, setDidReplay] = useState(false);
-  const [src, setSrc] = useState(gifUrl);
 
   useEffect(() => {
     setLoaded(false);
     setErrored(false);
-    setDidReplay(false);
-    setSrc(gifUrl);
   }, [gifUrl]);
 
-  function withCacheBust(url: string) {
-    const sep = url.includes("?") ? "&" : "?";
-    return `${url}${sep}replay=${Date.now()}`;
-  }
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setLoaded(true);
+    }
+  }, [gifUrl]);
 
   if (errored) return null;
   return (
     <div className="mt-1 relative inline-block max-w-[180px]">
       {!loaded && (
-        <div className="w-[180px] h-[100px] rounded bg-[#ece9d8] animate-pulse" />
+        <div className="absolute inset-0 w-[180px] h-[100px] rounded bg-[#ece9d8] animate-pulse" />
       )}
       <img
-        src={src}
+        ref={imgRef}
+        src={gifUrl}
         alt="GIF"
-        className={`rounded border border-[#aca899] max-w-[180px] max-h-[180px] object-contain ${loaded ? "block" : "hidden"}`}
+        className={`rounded border border-[#aca899] max-w-[180px] max-h-[180px] object-contain transition-opacity ${loaded ? "opacity-100" : "opacity-0"}`}
         loading="lazy"
         decoding="async"
-        onLoad={() => {
-          if (!didReplay) {
-            setDidReplay(true);
-            setSrc(withCacheBust(gifUrl));
-            return;
-          }
-          setLoaded(true);
-        }}
+        onLoad={() => setLoaded(true)}
         onError={() => setErrored(true)}
       />
     </div>
