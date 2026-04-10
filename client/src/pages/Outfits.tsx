@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchItems, suggestOutfit } from "../api/items";
 import { fetchOutfits, createOutfit, deleteOutfit } from "../api/outfits";
 import type { ClothingItem } from "../api/items";
+import HintBanner from "../components/HintBanner";
 import mlIcon from "../assets/ML.svg";
 
 const CATEGORIES = ["All", "Tops", "Bottoms", "Shoes", "Accessories"];
@@ -275,6 +276,11 @@ export default function Outfits() {
           + New Outfit
         </button>
       </div>
+
+      <HintBanner
+        hintId="outfits-intro"
+        message="Build outfits by selecting items from your closet. Try 'Magic Suggestion' in the outfit builder for an AI-powered combination based on your items."
+      />
 
       {loadingOutfits ? (
         <div className="xp-card p-12 text-center text-xp-muted">
