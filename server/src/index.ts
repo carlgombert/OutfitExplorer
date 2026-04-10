@@ -14,6 +14,7 @@ import outfitsRouter from "./routes/outfits";
 import friendshipRouter from "./routes/friendship";
 import messagesRouter from "./routes/messages";
 import notificationsRouter from "./routes/notifications";
+import storesRouter from "./routes/stores";
 import { closeCache, initCache } from "./util/cache";
 
 const app = express();
@@ -82,6 +83,7 @@ app.use("/api/outfits", outfitsRouter);
 app.use("/api/friendship", friendshipRouter);
 app.use("/api/messages", messagesRouter);
 app.use("/api/notifications", notificationsRouter);
+app.use("/api/stores", storesRouter);
 
 const clientPath = path.join(__dirname, "../../client/dist");
 app.use(express.static(clientPath));
@@ -232,6 +234,29 @@ async function runStartupMigrations() {
     );
   `);
   // --- END BACKFILL ---
+
+  // ── Store ratings ─────────────────────────────────────────────
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS store_ratings (
+      id          UUID            PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id     UUID            NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name        VARCHAR(200)    NOT NULL,
+      address     TEXT,
+      latitude    DOUBLE PRECISION,
+      longitude   DOUBLE PRECISION,
+      rating      SMALLINT        NOT NULL CHECK (rating >= 1 AND rating <= 5),
+      notes       TEXT,
+      tags        TEXT[]          NOT NULL DEFAULT '{}',
+      created_at  TIMESTAMPTZ     NOT NULL DEFAULT NOW(),
+      updated_at  TIMESTAMPTZ     NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(
+    "CREATE INDEX IF NOT EXISTS idx_store_ratings_user ON store_ratings(user_id)",
+  );
+  await pool.query(
+    "CREATE INDEX IF NOT EXISTS idx_store_ratings_location ON store_ratings(latitude, longitude) WHERE latitude IS NOT NULL AND longitude IS NOT NULL",
+  );
 }
 
 async function runDatabaseNetworkPreflight() {

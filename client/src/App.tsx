@@ -21,6 +21,7 @@ import { inputZoomControl } from "./hooks/InputZoomControl";
 import Notifications from "./pages/Notifications";
 import PostDetail from "./pages/PostDetail";
 import CommentDetail from "./pages/CommentDetail";
+import StoreMap from "./pages/StoreMap";
 
 export default function App() {
   inputZoomControl();
@@ -54,6 +55,7 @@ export default function App() {
           <Route path="/messages" element={<Messages />} />
           <Route path="/help" element={<Help />} />
           <Route path="/notifications" element={<Notifications />} />
+          <Route path="/stores" element={<StoreMap />} />
           <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
           <Route path="/user/:username" element={<UserDetail />} />
         </Route>
