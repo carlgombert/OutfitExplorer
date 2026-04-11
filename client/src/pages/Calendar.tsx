@@ -4,8 +4,6 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchPlannedOutfits, removeOutfitPlan, fetchOutfits, planOutfit } from "../api/outfits";
 import type { OutfitPlan } from "../api/outfits";
 
-// ── Inline SVG icons (sourced from svgrepo.com) ──────────────────────────────
-
 const ChevronLeftIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <polyline points="15 18 9 12 15 6" />
@@ -31,8 +29,6 @@ const PlusIcon = () => (
     <line x1="5" y1="12" x2="19" y2="12" />
   </svg>
 );
-
-// ── Calendar helpers ──────────────────────────────────────────────────────────
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -114,13 +110,6 @@ export default function Calendar() {
     },
   });
 
-  // ── Derived data ──────────────────────────────────────────────────────────
-
-  /**
-   * Group plans by YYYY-MM-DD key. Using the raw date string avoids the
-   * classic timezone bug where `new Date("2024-01-15")` (UTC midnight) gets
-   * shifted to Jan 14 in UTC-N timezones.
-   */
   const plansByDate = useMemo(() => {
     const map: Record<string, OutfitPlan[]> = {};
     plans.forEach((plan) => {
@@ -209,19 +198,6 @@ export default function Calendar() {
         </div>
 
         <div className="xp-card p-4 space-y-4">
-          {/* Date picker */}
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-xp-muted">Choose a date and select an outfit to plan.</p>
-            <div className="flex items-center gap-2">
-              <label className="text-[10px] font-bold uppercase text-xp-muted">Date:</label>
-              <input
-                type="date"
-                value={scheduleDate}
-                onChange={(e) => setScheduleDate(e.target.value)}
-                className="rounded border border-[#7f9db9] bg-white px-2 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
-              />
-            </div>
-          </div>
 
           {/* Outfit picker */}
           <div className="border-t border-[#aca899] pt-4">
@@ -309,7 +285,7 @@ export default function Calendar() {
     );
   }
 
-  // ── Calendar view ─────────────────────────────────────────────────────────
+  // Calendar view
 
   return (
     <div className="space-y-4">
@@ -319,13 +295,6 @@ export default function Calendar() {
         <div className="flex items-center gap-2">
           <button onClick={goToToday} className="btn-xp text-xs">
             Today
-          </button>
-          <button
-            onClick={() => openSchedule(selectedDateKey)}
-            className="btn-xp-green flex items-center gap-1.5 text-xs"
-          >
-            <PlusIcon />
-            Add Plan
           </button>
         </div>
       </div>
@@ -435,7 +404,7 @@ export default function Calendar() {
       {/* Selected day detail panel */}
       <div className="xp-card p-3 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-xp-muted pl-1 border-l-4 border-xp-blue truncate">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-xp-muted pl-1 truncate">
             {formatDateKey(selectedDateKey)}
           </h2>
           <button
