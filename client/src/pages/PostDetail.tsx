@@ -461,7 +461,10 @@ export default function PostDetail() {
                         gif_url: gifUrl,
                       })
                     }
-                    onMobileReply={(parentId: string, parentUsername: string) => {
+                    onMobileReply={(
+                      parentId: string,
+                      parentUsername: string,
+                    ) => {
                       setReplyTarget({
                         parentId,
                         username: parentUsername,
@@ -582,18 +585,18 @@ export default function PostDetail() {
                     />
                   )}
                 </div>
-              <input
-                id="comment-input"
-                type="text"
-                placeholder={
-                  replyTarget
-                    ? `Reply to @${replyTarget.username}...`
-                    : "Add a comment..."
-                }
-                className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
-                value={commentDraft}
-                onChange={(e) => setCommentDraft(e.target.value)}
-              />
+                <input
+                  id="comment-input"
+                  type="text"
+                  placeholder={
+                    replyTarget
+                      ? `Reply to @${replyTarget.username}...`
+                      : "Add a comment..."
+                  }
+                  className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                />
               </div>
               <button
                 type="submit"
