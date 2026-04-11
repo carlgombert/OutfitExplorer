@@ -81,10 +81,14 @@ export default function Outfits() {
         setSelectedItems(suggestion.items);
         setOutfitName(`Magic Suggestion (${suggestion.rule})`);
       } else {
-        alert("Could not find matching items. Ensure you have colorful items in your closet!");
+        alert(
+          "Could not find matching items. Ensure you have colorful items in your closet!",
+        );
       }
     } catch (e: any) {
-      alert("Magic Suggestion failed: " + (e.message || "No color data available"));
+      alert(
+        "Magic Suggestion failed: " + (e.message || "No color data available"),
+      );
     } finally {
       setSuggesting(false);
     }
@@ -160,7 +164,9 @@ export default function Outfits() {
                   setFilterCat(cat);
                   setPickerPage(1);
                 }}
-                className={filterCat === cat ? "xp-tab xp-tab-active" : "xp-tab"}
+                className={
+                  filterCat === cat ? "xp-tab xp-tab-active" : "xp-tab"
+                }
               >
                 {cat}
               </button>
@@ -266,7 +272,6 @@ export default function Outfits() {
     );
   }
 
-
   /* ── Outfit List View ── */
   return (
     <div className="space-y-4">
@@ -279,7 +284,7 @@ export default function Outfits() {
 
       <HintBanner
         hintId="outfits-intro"
-        message="Build outfits by selecting items from your closet. Try 'Magic Suggestion' in the outfit builder for an AI-powered combination based on your items."
+        message="Build outfits by selecting items from your closet. Try 'Magic Suggestion' in the outfit builder for an ML-powered combination based on your items."
       />
 
       {loadingOutfits ? (
