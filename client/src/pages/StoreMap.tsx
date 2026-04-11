@@ -1,15 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
+import HintBanner from "../components/HintBanner";
 import {
   fetchMapStores,
   createStoreRating,
   updateStoreRating,
   deleteStoreRating,
   geocodeAddress,
+  searchPlaces,
   STORE_TAGS,
   type MapStoreRating,
   type CreateStoreRatingInput,
+  type PlaceSearchResult,
 } from "../api/stores";
 import { qk } from "../util/queryKeys";
 import "leaflet/dist/leaflet.css";
@@ -17,9 +20,11 @@ import L from "leaflet";
 
 // Fix default marker icons broken by webpack/vite
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-delete (L.Icon.Default.prototype as unknown as Record<string, unknown>)._getIconUrl;
+delete (L.Icon.Default.prototype as unknown as Record<string, unknown>)
+  ._getIconUrl;
 L.Icon.Default.mergeOptions({
-  iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
+  iconRetinaUrl:
+    "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
   iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
   shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
 });
@@ -120,6 +125,18 @@ function StarPicker({
   );
 }
 
+// ── Debounce hook ───────────────────────────────────────────────
+function useDebounce<T>(value: T, delay: number): T {
+  const [debouncedValue, setDebouncedValue] = useState<T>(value);
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedValue(value);
+    }, delay);
+    return () => clearTimeout(handler);
+  }, [value, delay]);
+  return debouncedValue;
+}
+
 // ── Map component (imperative Leaflet) ───────────────────────────
 function StoreMapView({
   stores,
@@ -209,13 +226,20 @@ function StoreMapView({
 // ── Add/Edit form modal ──────────────────────────────────────────
 interface StoreFormProps {
   initial?: MapStoreRating;
+  stores: MapStoreRating[];
   onSave: (data: CreateStoreRatingInput) => Promise<void>;
   onCancel: () => void;
   saving: boolean;
   error: string;
 }
 
-function StoreForm({ initial, onSave, onCancel, saving, error }: StoreFormProps) {
+function StoreForm({
+  initial,
+  onSave,
+  onCancel,
+  saving,
+  error,
+}: StoreFormProps) {
   const [name, setName] = useState(initial?.name ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
   const [rating, setRating] = useState<number>(initial?.rating ?? 0);
@@ -228,11 +252,41 @@ function StoreForm({ initial, onSave, onCancel, saving, error }: StoreFormProps)
     initial?.longitude != null ? String(initial.longitude) : "",
   );
   const [geocoding, setGeocoding] = useState(false);
+  const [nameFocused, setNameFocused] = useState(false);
+  const [suggestions, setSuggestions] = useState<PlaceSearchResult[]>([]);
+  const [searching, setSearching] = useState(false);
+  const debouncedName = useDebounce(name.trim(), 500);
+
+  useEffect(() => {
+    if (debouncedName.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    let active = true;
+    setSearching(true);
+    searchPlaces(debouncedName).then((results) => {
+      if (active) {
+        setSuggestions(results);
+        setSearching(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [debouncedName]);
 
   function toggleTag(tag: string) {
     setTags((prev) =>
       prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag],
     );
+  }
+
+  function fillFromPlace(place: PlaceSearchResult) {
+    setName(place.name || place.display_name.split(",")[0]);
+    setAddress(place.address || place.display_name);
+    setLat(String(place.lat));
+    setLon(String(place.lon));
+    setNameFocused(false);
   }
 
   async function handleGeocode() {
@@ -281,27 +335,75 @@ function StoreForm({ initial, onSave, onCancel, saving, error }: StoreFormProps)
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-2">
-      <div className="xp-window w-full max-w-lg flex flex-col">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 px-2">
+      <div className="xp-window relative z-[1001] w-full max-w-lg flex flex-col">
         <div className="xp-titlebar">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="white">
-            <path d="M12 2C8.134 2 5 5.134 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.866-3.134-7-7-7zm0 9.5c-1.381 0-2.5-1.119-2.5-2.5S10.619 6.5 12 6.5s2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5z"/>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="white"
+          >
+            <path d="M12 2C8.134 2 5 5.134 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.866-3.134-7-7-7zm0 9.5c-1.381 0-2.5-1.119-2.5-2.5S10.619 6.5 12 6.5s2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5z" />
           </svg>
           <span>{initial ? "Edit Store Rating" : "Add Store Rating"}</span>
         </div>
         <div className="xp-body flex flex-col gap-3 overflow-y-auto max-h-[80vh]">
+          <HintBanner
+            hintId="store-map-form-coordinates"
+            message="Tip: add an address and click Geocode, or use your current location, so your rating appears accurately on the map."
+          />
+
           <form onSubmit={handleSubmit} className="flex flex-col gap-3">
             {/* Store name */}
-            <div className="flex flex-col gap-1">
+            <div className="relative flex flex-col gap-1">
               <label className="text-xs font-bold">Store Name *</label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. The Vintage Rack"
+                onFocus={() => setNameFocused(true)}
+                onBlur={() => {
+                  window.setTimeout(() => setNameFocused(false), 120);
+                }}
+                placeholder="Start typing a store name"
                 className="w-full rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
                 required
               />
+              <p className="text-[11px] text-xp-muted">
+                Type a store name to search globally and autofill details.
+              </p>
+
+              {nameFocused && suggestions.length > 0 && (
+                <div className="absolute left-0 right-0 top-full z-[1100] mt-1 overflow-hidden rounded border border-[#7f9db9] bg-white shadow-lg">
+                  {suggestions.map((place, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        fillFromPlace(place);
+                      }}
+                      className="flex w-full flex-col gap-0.5 border-b border-[#ece9d8] px-3 py-2 text-left hover:bg-[#f2f7ff] last:border-b-0"
+                    >
+                      <span className="text-sm font-semibold text-xp-text">
+                        {place.name}
+                      </span>
+                      <span className="text-[11px] text-xp-muted line-clamp-1">
+                        {place.address || place.display_name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {nameFocused && searching && (
+                <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                  <span className="text-[10px] text-xp-muted animate-pulse">
+                    Searching...
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Address */}
@@ -312,7 +414,7 @@ function StoreForm({ initial, onSave, onCancel, saving, error }: StoreFormProps)
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="123 Main St, City"
+                  placeholder="Search by address, mall, or nearby landmark"
                   className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
                 />
                 <button
@@ -320,7 +422,7 @@ function StoreForm({ initial, onSave, onCancel, saving, error }: StoreFormProps)
                   onClick={handleGeocode}
                   disabled={geocoding || !address.trim()}
                   className="btn-xp text-xs !px-2 !py-1 disabled:opacity-50"
-                  title="Look up coordinates from address"
+                  title="Look up coordinates from the text you typed"
                 >
                   {geocoding ? "..." : "Geocode"}
                 </button>
@@ -387,7 +489,9 @@ function StoreForm({ initial, onSave, onCancel, saving, error }: StoreFormProps)
                     key={tag}
                     type="button"
                     onClick={() => toggleTag(tag)}
-                    className={tags.includes(tag) ? "xp-tab xp-tab-active" : "xp-tab"}
+                    className={
+                      tags.includes(tag) ? "xp-tab xp-tab-active" : "xp-tab"
+                    }
                   >
                     {tag}
                   </button>
@@ -437,9 +541,13 @@ export default function StoreMap() {
 
   const [view, setView] = useState<"map" | "list">("map");
   const [filterRating, setFilterRating] = useState<number>(0);
-  const [filterSource, setFilterSource] = useState<"all" | "mine" | "friends">("all");
+  const [filterSource, setFilterSource] = useState<"all" | "mine" | "friends">(
+    "all",
+  );
   const [filterMaxKm, setFilterMaxKm] = useState<number>(0);
-  const [userPos, setUserPos] = useState<{ lat: number; lon: number } | null>(null);
+  const [userPos, setUserPos] = useState<{ lat: number; lon: number } | null>(
+    null,
+  );
 
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<MapStoreRating | null>(null);
@@ -522,12 +630,20 @@ export default function StoreMap() {
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-lg font-bold">Store Ratings Map</h1>
         <button
-          onClick={() => { setAdding(true); setEditing(null); }}
+          onClick={() => {
+            setAdding(true);
+            setEditing(null);
+          }}
           className="btn-xp-green"
         >
           + Add Store
         </button>
       </div>
+
+      <HintBanner
+        hintId="store-map-intro"
+        message="Track your favorite shops and compare notes with friends. Add your own ratings, then switch between map and list views to explore them differently."
+      />
 
       {/* View toggle */}
       <div className="flex gap-1.5">
@@ -554,7 +670,9 @@ export default function StoreMap() {
               <button
                 key={r}
                 onClick={() => setFilterRating(r)}
-                className={filterRating === r ? "xp-tab xp-tab-active" : "xp-tab"}
+                className={
+                  filterRating === r ? "xp-tab xp-tab-active" : "xp-tab"
+                }
               >
                 {r === 0 ? "Any" : r + "+"}
               </button>
@@ -569,7 +687,9 @@ export default function StoreMap() {
               <button
                 key={s}
                 onClick={() => setFilterSource(s)}
-                className={filterSource === s ? "xp-tab xp-tab-active" : "xp-tab"}
+                className={
+                  filterSource === s ? "xp-tab xp-tab-active" : "xp-tab"
+                }
               >
                 {s === "all" ? "All" : s === "mine" ? "Mine" : "Friends"}
               </button>
@@ -580,7 +700,8 @@ export default function StoreMap() {
         {userPos && (
           <div className="flex flex-col gap-1">
             <label className="text-[11px] font-bold">
-              Distance {filterMaxKm > 0 ? `(within ${filterMaxKm} km)` : "(Any)"}
+              Distance{" "}
+              {filterMaxKm > 0 ? `(within ${filterMaxKm} km)` : "(Any)"}
             </label>
             <input
               type="range"
@@ -603,21 +724,23 @@ export default function StoreMap() {
 
       {/* Map legend */}
       {view === "map" && (
-        <div className="flex gap-4 text-xs text-xp-muted">
-          <span className="flex items-center gap-1">
-            <span
-              className="inline-block w-3 h-3 rounded-full"
-              style={{ background: "#0054e3" }}
-            />
-            Your ratings
-          </span>
-          <span className="flex items-center gap-1">
-            <span
-              className="inline-block w-3 h-3 rounded-full"
-              style={{ background: "#44a843" }}
-            />
-            Friend ratings
-          </span>
+        <div className="px-2 sm:px-4 lg:px-6">
+          <div className="flex gap-4 text-xs text-xp-muted">
+            <span className="flex items-center gap-1">
+              <span
+                className="inline-block w-3 h-3 rounded-full"
+                style={{ background: "#0054e3" }}
+              />
+              Your ratings
+            </span>
+            <span className="flex items-center gap-1">
+              <span
+                className="inline-block w-3 h-3 rounded-full"
+                style={{ background: "#44a843" }}
+              />
+              Friend ratings
+            </span>
+          </div>
         </div>
       )}
 
@@ -634,7 +757,9 @@ export default function StoreMap() {
           </p>
         </div>
       ) : view === "map" ? (
-        <StoreMapView stores={filtered} />
+        <div className="px-2 sm:px-4 lg:px-6">
+          <StoreMapView stores={filtered} />
+        </div>
       ) : (
         <div className="space-y-3">
           {filtered.map((store) => (
@@ -643,7 +768,9 @@ export default function StoreMap() {
                 <div className="flex flex-col gap-0.5">
                   <span className="font-bold text-sm">{store.name}</span>
                   {store.address && (
-                    <span className="text-xs text-xp-muted">{store.address}</span>
+                    <span className="text-xs text-xp-muted">
+                      {store.address}
+                    </span>
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -675,12 +802,17 @@ export default function StoreMap() {
                 <span
                   className={`text-[11px] font-semibold ${store.is_own ? "text-xp-blue" : "text-xp-green"}`}
                 >
-                  {store.is_own ? `Your rating (${username})` : `By ${store.username}`}
+                  {store.is_own
+                    ? `Your rating (${username})`
+                    : `By ${store.username}`}
                 </span>
                 {store.is_own && (
                   <div className="flex gap-2">
                     <button
-                      onClick={() => { setEditing(store); setAdding(false); }}
+                      onClick={() => {
+                        setEditing(store);
+                        setAdding(false);
+                      }}
                       className="btn-xp text-xs !px-2 !py-0.5"
                     >
                       Edit
@@ -703,8 +835,13 @@ export default function StoreMap() {
       {showForm && (
         <StoreForm
           initial={editing ?? undefined}
+          stores={stores}
           onSave={handleSave}
-          onCancel={() => { setAdding(false); setEditing(null); setFormError(""); }}
+          onCancel={() => {
+            setAdding(false);
+            setEditing(null);
+            setFormError("");
+          }}
           saving={formSaving}
           error={formError}
         />
