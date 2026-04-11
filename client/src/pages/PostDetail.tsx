@@ -31,6 +31,10 @@ export default function PostDetail() {
   const navigate = useNavigate();
 
   const [commentDraft, setCommentDraft] = useState("");
+  const [replyTarget, setReplyTarget] = useState<{
+    parentId: string;
+    username: string;
+  } | null>(null);
   const [commentGif, setCommentGif] = useState<string | null>(null);
   const [showGifPicker, setShowGifPicker] = useState(false);
 
@@ -101,13 +105,30 @@ export default function PostDetail() {
       parent_id?: string;
       gif_url?: string;
     }) => createOutfitComment(outfit_id, body, parent_id, gif_url),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       setCommentDraft("");
+      setReplyTarget(null);
       setCommentGif(null);
+      setShowGifPicker(false);
       queryClient.invalidateQueries({ queryKey: qk.comments(id!) });
       queryClient.invalidateQueries({ queryKey: qk.outfitPost(id!) });
+      if (variables.parent_id) {
+        queryClient.invalidateQueries({
+          queryKey: qk.commentReplies(variables.parent_id),
+        });
+      }
     },
   });
+
+  // Focus the main composer when mobile reply mode is activated
+  useEffect(() => {
+    if (replyTarget) {
+      const input = document.getElementById(
+        "comment-input",
+      ) as HTMLInputElement | null;
+      if (input) input.focus();
+    }
+  }, [replyTarget]);
 
   // Lock the xp-body container so the post fills the viewport with fixed bottom input
   useEffect(() => {
@@ -426,7 +447,7 @@ export default function PostDetail() {
                     key={comment.id}
                     comment={comment}
                     outfitId={outfit.id}
-                    isOutfitOwner={outfit.username === (username || "")}
+                    isOutfitOwner={username === outfit.username}
                     currentUsername={username || ""}
                     onReplySubmit={(
                       parentId: string | undefined,
@@ -440,6 +461,12 @@ export default function PostDetail() {
                         gif_url: gifUrl,
                       })
                     }
+                    onMobileReply={(parentId: string, parentUsername: string) => {
+                      setReplyTarget({
+                        parentId,
+                        username: parentUsername,
+                      });
+                    }}
                     onDeleted={() => {
                       queryClient.invalidateQueries({
                         queryKey: qk.comments(outfit.id),
@@ -486,13 +513,27 @@ export default function PostDetail() {
             <p className="text-xs font-bold mb-3">
               {outfit.likes_count} like{outfit.likes_count !== 1 && "s"}
             </p>
+            {replyTarget && (
+              <div className="flex items-center justify-between mb-1.5 px-2 py-1 bg-[#dfe8f0] border border-[#7f9db9] rounded text-xs text-xp-blue">
+                <span>Replying to @{replyTarget.username}</span>
+                <button
+                  type="button"
+                  onClick={() => setReplyTarget(null)}
+                  className="text-xp-muted hover:underline ml-2"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!commentDraft.trim() && !commentGif) return;
+                const body = commentDraft.trim();
+                if (!body && !commentGif) return;
                 commentMutation.mutate({
                   outfit_id: outfit.id,
-                  body: commentDraft.trim(),
+                  body,
+                  parent_id: replyTarget?.parentId,
                   gif_url: commentGif || undefined,
                 });
               }}
@@ -503,7 +544,7 @@ export default function PostDetail() {
                   <img
                     src={commentGif}
                     alt="Selected GIF"
-                    className="rounded border border-[#aca899] max-w-[160px] max-h-[120px] object-contain"
+                    className="rounded border border-[#aca899] max-w-[180px] max-h-[140px] object-contain"
                   />
                   <button
                     type="button"
@@ -525,7 +566,7 @@ export default function PostDetail() {
                   <button
                     type="button"
                     onClick={() => setShowGifPicker((v) => !v)}
-                    className="btn-xp text-sm py-2 px-4 font-bold"
+                    className="btn-xp text-xs !px-2 !py-1"
                     title="Add GIF"
                     aria-label="Add GIF"
                   >
@@ -541,25 +582,29 @@ export default function PostDetail() {
                     />
                   )}
                 </div>
-                <input
-                  id="comment-input"
-                  type="text"
-                  placeholder="Add a comment..."
-                  className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
-                  value={commentDraft}
-                  onChange={(e) => setCommentDraft(e.target.value)}
-                />
-                <button
-                  type="submit"
-                  disabled={
-                    (!commentDraft.trim() && !commentGif) ||
-                    commentMutation.isPending
-                  }
-                  className="btn-xp text-sm py-2 px-4 font-bold text-xp-blue disabled:opacity-50"
-                >
-                  Post
-                </button>
+              <input
+                id="comment-input"
+                type="text"
+                placeholder={
+                  replyTarget
+                    ? `Reply to @${replyTarget.username}...`
+                    : "Add a comment..."
+                }
+                className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                value={commentDraft}
+                onChange={(e) => setCommentDraft(e.target.value)}
+              />
               </div>
+              <button
+                type="submit"
+                disabled={
+                  (!commentDraft.trim() && !commentGif) ||
+                  commentMutation.isPending
+                }
+                className="btn-xp text-sm py-2 px-4 font-bold text-xp-blue disabled:opacity-50"
+              >
+                Post
+              </button>
             </form>
           </div>
         </div>

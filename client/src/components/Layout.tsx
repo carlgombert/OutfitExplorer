@@ -18,6 +18,7 @@ import storeIcon from "../assets/store.svg";
 import logo from "../assets/logo.png";
 import OfflineBanner from "./OfflineBanner";
 import PwaInstallBanner from "./PwaInstallBanner";
+import PushNotificationBanner from "./PushNotificationBanner";
 
 export default function Layout() {
   const { username } = useAuth();
@@ -77,6 +78,7 @@ export default function Layout() {
 
         {/* PWA install prompt and offline status banners */}
         <PwaInstallBanner />
+        <PushNotificationBanner />
         <OfflineBanner />
 
         <div className="flex flex-col md:flex-row flex-1">

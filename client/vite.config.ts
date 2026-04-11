@@ -9,7 +9,16 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
       registerType: "autoUpdate",
+      injectRegister: "auto",
+      manifestFilename: "manifest.json",
+      devOptions: {
+        enabled: true,
+      },
+      useCredentials: false,
       includeAssets: [
         "logo.png",
         "logo-small.png",
