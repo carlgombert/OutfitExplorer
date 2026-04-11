@@ -188,7 +188,7 @@ export default function StoreDetail() {
                 <p className="text-xs font-bold truncate text-center mt-1">
                   {item.name}
                 </p>
-                <p className="text-[10px] text-xp-muted text-center uppercase tracking-tighter">
+                <p className="text-[10px] text-xp-muted text-center tracking-tighter">
                   {item.category}
                 </p>
               </Link>

@@ -300,7 +300,7 @@ export default function ItemDetail() {
               >
                 <option value="">No store associated</option>
                 {myStores.map(s => (
-                  <option key={s.id} value={s.id}>{s.name} ({s.rating}★)</option>
+                  <option key={s.id} value={s.id}>{s.name}</option>
                 ))}
               </select>
               <p className="text-[10px] text-xp-muted">Link this item to one of your rated stores.</p>
