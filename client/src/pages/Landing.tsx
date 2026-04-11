@@ -22,6 +22,9 @@ export default function Landing() {
           <Link to="/outfits" className="btn-xp">
             Build an Outfit
           </Link>
+          <Link to="/tutorial" className="btn-xp text-xs">
+            Feature Guide
+          </Link>
         </div>
         <a
           href="https://github.com/carlgombert/WardrobeOrganizer"
