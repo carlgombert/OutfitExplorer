@@ -145,6 +145,11 @@ export default function Outfits() {
           />
         </div>
 
+        <HintBanner
+          hintId="outfits-drafts-usecase"
+          message="Tip: Use 'Save as Draft' to plan outfits privately. You can post them later when you're ready to share!"
+        />
+
         {/* Selected items preview */}
         {selectedItems.length > 0 && (
           <div className="xp-card p-3 space-y-2">

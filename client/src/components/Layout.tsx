@@ -19,6 +19,7 @@ import logo from "../assets/logo.png";
 import OfflineBanner from "./OfflineBanner";
 import PwaInstallBanner from "./PwaInstallBanner";
 import PushNotificationBanner from "./PushNotificationBanner";
+import HintBanner from "./HintBanner";
 
 export default function Layout() {
   const { username } = useAuth();
@@ -112,10 +113,16 @@ export default function Layout() {
             })}
           </nav>
 
-          {/* Page content */}
-          <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
-            <Outlet />
-          </div>
+           {/* Page content */}
+           <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
+             <div className="p-2 space-y-2">
+               <HintBanner
+                 hintId="pwa-ios-standalone"
+                 message="Using an iPhone? Open Safari, tap share and tap 'Add to Home Screen' for the full app experience and reliable notifications."
+               />
+             </div>
+             <Outlet />
+           </div>
         </div>
       </div>
 

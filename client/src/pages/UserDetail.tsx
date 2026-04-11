@@ -12,6 +12,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import profilePic from "../assets/profile_picture.webp";
 import TextWithMentions from "../components/ui/TextWithMentions";
+import HintBanner from "../components/HintBanner";
 
 export default function UserDetail() {
   const { username } = useParams<{ username: string }>();
@@ -125,6 +126,18 @@ export default function UserDetail() {
 
   return (
     <div className="max-w-6xl mx-auto pb-10 px-2 md:px-0">
+      {isOwnProfile && (
+        <HintBanner
+          hintId="profile-intro-own"
+          message="This is your public profile. You can change your avatar, bio, and privacy settings in 'Edit Profile'."
+        />
+      )}
+      {!isOwnProfile && user.is_private && !isFriend && (
+        <HintBanner
+          hintId="profile-private-hint"
+          message="This user's profile is private. Send a friend request to see their outfits!"
+        />
+      )}
       <div className="flex flex-col md:flex-row gap-6 items-start mt-2">
         {/* Sidebar: Profile Info */}
         <aside className="w-full md:w-72 shrink-0 space-y-4">

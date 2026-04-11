@@ -356,7 +356,7 @@ export default function Feed() {
   const [showGifPickers, setShowGifPickers] = useState<Record<string, boolean>>(
     {},
   );
-  const [expandedComments, setExpandedComments] = useState<
+  const [expandedComments /*, setExpandedComments*/] = useState<
     Record<string, boolean>
   >({});
   const [threadDraft, setThreadDraft] = useState("");
@@ -410,9 +410,9 @@ export default function Feed() {
     },
   });
 
-  function toggleComments(id: string) {
+  /*function toggleComments(id: string) {
     setExpandedComments((prev) => ({ ...prev, [id]: !prev[id] }));
-  }
+  }*/
 
   function addComment(postId: string, parentId?: string) {
     if (parentId) {
@@ -585,7 +585,9 @@ export default function Feed() {
                         >
                           <img
                             src={resolveImageSrc(
-                              item.thumbnail_url || item.image_data || undefined,
+                              item.thumbnail_url ||
+                                item.image_data ||
+                                undefined,
                             )}
                             alt={item.name}
                             className="w-full h-full object-cover"
@@ -629,7 +631,7 @@ export default function Feed() {
                     )}
                     <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => toggleComments(outfit.id)}
+                        onClick={() => navigate(`/post/${outfit.id}`)}
                         className="btn-xp flex items-center gap-1 text-xs !px-2 !py-0.5"
                       >
                         <svg className="w-4 h-4" viewBox="0 0 32 32">
