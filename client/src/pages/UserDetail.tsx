@@ -271,7 +271,7 @@ export default function UserDetail() {
                                 className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
                               >
                                 <img
-                                  src={item.image_data}
+                                  src={item.image_data || undefined}
                                   alt={item.name}
                                   className="w-full h-full object-cover"
                                 />
