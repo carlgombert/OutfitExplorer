@@ -69,12 +69,14 @@ export default function TripPackingListDetail() {
 
       <div className="xp-card p-3 space-y-2">
         <p className="text-xs text-xp-muted">
-          {new Date(currentList.startDate).toLocaleDateString()} to {" "}
+          {new Date(currentList.startDate).toLocaleDateString()} to{" "}
           {new Date(currentList.endDate).toLocaleDateString()}
         </p>
         <div className="flex items-center gap-2 flex-wrap">
           <button
-            onClick={() => downloadTripPackingList(currentList.name, currentList.items)}
+            onClick={() =>
+              downloadTripPackingList(currentList.name, currentList.items)
+            }
             className="btn-xp !px-3 !py-1 text-xs flex items-center gap-1.5"
           >
             <img src={downloadIcon} alt="" className="w-3 h-3" />

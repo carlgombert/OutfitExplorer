@@ -303,7 +303,8 @@ export default function TripPlannerCreate() {
                   disabled={outfitPage === 1}
                   className="btn-xp flex items-center gap-1 !px-3 !py-0.5 text-[10px] disabled:opacity-40"
                 >
-                  <img src={chevronLeftIcon} alt="" className="w-3.5 h-3.5" /> Prev
+                  <img src={chevronLeftIcon} alt="" className="w-3.5 h-3.5" />{" "}
+                  Prev
                 </button>
                 <span className="text-[10px] font-bold">
                   Page {outfitPage} of {outfitsData.meta.totalPages}
@@ -317,7 +318,8 @@ export default function TripPlannerCreate() {
                   disabled={outfitPage === outfitsData.meta.totalPages}
                   className="btn-xp flex items-center gap-1 !px-3 !py-0.5 text-[10px] disabled:opacity-40"
                 >
-                  Next <img src={chevronRightIcon} alt="" className="w-3.5 h-3.5" />
+                  Next{" "}
+                  <img src={chevronRightIcon} alt="" className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
@@ -450,9 +452,9 @@ export default function TripPlannerCreate() {
                         ? "bg-[#dde8f7] dark:bg-[#1e2a40]"
                         : isInTripRange
                           ? "bg-[#e8f5e9] dark:bg-[#1e3a28]"
-                        : cell.isCurrentMonth
-                          ? "bg-white dark:bg-[#1e1e2f] hover:bg-[#f0f4fb] dark:hover:bg-[#252545]"
-                          : "bg-[#f5f3ec] dark:bg-[#181820] hover:bg-[#eae8e0] dark:hover:bg-[#222232]"
+                          : cell.isCurrentMonth
+                            ? "bg-white dark:bg-[#1e1e2f] hover:bg-[#f0f4fb] dark:hover:bg-[#252545]"
+                            : "bg-[#f5f3ec] dark:bg-[#181820] hover:bg-[#eae8e0] dark:hover:bg-[#222232]"
                     }
                   `}
                 >
@@ -493,7 +495,11 @@ export default function TripPlannerCreate() {
             onClick={() => openSchedule(selectedDateKey)}
             className="btn-xp-green flex items-center gap-1.5 !px-3 !py-1 text-xs shrink-0"
           >
-            <img src={plusIcon} alt="" className="w-3 h-3 brightness-0 invert" />
+            <img
+              src={plusIcon}
+              alt=""
+              className="w-3 h-3 brightness-0 invert"
+            />
             Add Outfit
           </button>
         </div>

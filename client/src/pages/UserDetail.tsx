@@ -267,7 +267,9 @@ export default function UserDetail() {
                       <div
                         key={outfit.id}
                         className={`xp-card p-4 flex flex-col gap-2 relative group hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] dark:hover:bg-[#33334a] transition-all cursor-pointer ${
-                          outfit.is_thread ? "col-span-1 sm:col-span-2 md:col-span-3" : ""
+                          outfit.is_thread
+                            ? "col-span-1 sm:col-span-2 md:col-span-3"
+                            : ""
                         }`}
                         onClick={() => navigate(`/post/${outfit.id}`)}
                       >
@@ -279,36 +281,39 @@ export default function UserDetail() {
                           </div>
                         ) : (
                           <>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {outfit.items.slice(0, 4).map((item, i) => (
-                              <div
-                                key={i}
-                                className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
-                              >
-                                <img
-                                  src={item.image_data || undefined}
-                                  alt={item.name}
-                                  className="w-full h-full object-cover"
-                                />
-                              </div>
-                            ))}
-                            {/* Fill empty slots up to 4 */}
-                            {Array.from({
-                              length: Math.max(0, 4 - outfit.items.length),
-                            }).map((_, i) => (
-                              <div
-                                key={`empty-${i}`}
-                                className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
-                              >
-                                —
-                              </div>
-                            ))}
-                          </div>
-                          <h3 className="font-bold text-sm">{ outfit.name}</h3>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {outfit.items.slice(0, 4).map((item, i) => (
+                                <div
+                                  key={i}
+                                  className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
+                                >
+                                  <img
+                                    src={item.image_data || undefined}
+                                    alt={item.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                </div>
+                              ))}
+                              {/* Fill empty slots up to 4 */}
+                              {Array.from({
+                                length: Math.max(0, 4 - outfit.items.length),
+                              }).map((_, i) => (
+                                <div
+                                  key={`empty-${i}`}
+                                  className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
+                                >
+                                  —
+                                </div>
+                              ))}
+                            </div>
+                            <h3 className="font-bold text-sm">{outfit.name}</h3>
                           </>
                         )}
                         <p className="text-[11px] text-xp-muted">
-                          {outfit.is_thread ? "Thread" : `${outfit.items.length} item${outfit.items.length !== 1 ? 's' : ''}`} · Created{" "}
+                          {outfit.is_thread
+                            ? "Thread"
+                            : `${outfit.items.length} item${outfit.items.length !== 1 ? "s" : ""}`}{" "}
+                          · Created{" "}
                           {new Date(outfit.created_at).toLocaleDateString()}
                         </p>
                       </div>

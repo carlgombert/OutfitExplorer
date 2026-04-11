@@ -272,7 +272,8 @@ export default function Calendar() {
                   disabled={outfitPage === 1}
                   className="btn-xp flex items-center gap-1 !px-3 !py-0.5 text-[10px] disabled:opacity-40"
                 >
-                  <img src={chevronLeftIcon} alt="" className="w-3.5 h-3.5" /> Prev
+                  <img src={chevronLeftIcon} alt="" className="w-3.5 h-3.5" />{" "}
+                  Prev
                 </button>
                 <span className="text-[10px] font-bold">
                   Page {outfitPage} of {outfitsData.meta.totalPages}
@@ -286,7 +287,8 @@ export default function Calendar() {
                   disabled={outfitPage === outfitsData.meta.totalPages}
                   className="btn-xp flex items-center gap-1 !px-3 !py-0.5 text-[10px] disabled:opacity-40"
                 >
-                  Next <img src={chevronRightIcon} alt="" className="w-3.5 h-3.5" />
+                  Next{" "}
+                  <img src={chevronRightIcon} alt="" className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
@@ -437,7 +439,11 @@ export default function Calendar() {
             onClick={() => openSchedule(selectedDateKey)}
             className="btn-xp-green flex items-center gap-1.5 !px-3 !py-1 text-xs shrink-0"
           >
-            <img src={plusIcon} alt="" className="w-3 h-3 brightness-0 invert" />
+            <img
+              src={plusIcon}
+              alt=""
+              className="w-3 h-3 brightness-0 invert"
+            />
             Add Outfit
           </button>
         </div>
@@ -499,7 +505,11 @@ export default function Calendar() {
                   title="Remove plan"
                   aria-label="Remove plan"
                 >
-                  <img src={xIcon} alt="" className="w-2.5 h-2.5 brightness-0 invert" />
+                  <img
+                    src={xIcon}
+                    alt=""
+                    className="w-2.5 h-2.5 brightness-0 invert"
+                  />
                 </button>
               </div>
             ))}

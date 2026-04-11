@@ -924,10 +924,10 @@ router.post("/plan", async (req: Request, res: Response) => {
   }
 
   // Verify ownership
-  const ownership = await pool.query(
-    "SELECT id FROM outfits WHERE id = $1 AND user_id = $2",
-    [outfit_id, user_id],
-  );
+  const ownership = await pool.query("SELECT id FROM outfits WHERE id = $1 AND user_id = $2", [
+    outfit_id,
+    user_id,
+  ]);
   if (ownership.rows.length === 0) {
     res.status(404).json({ error: "Outfit not found" });
     return;
@@ -1001,10 +1001,10 @@ router.delete("/plan/:id", async (req: Request, res: Response) => {
 
   const { id } = req.params;
 
-  const result = await pool.query(
-    "DELETE FROM outfit_plans WHERE id = $1 AND user_id = $2",
-    [id, user_id],
-  );
+  const result = await pool.query("DELETE FROM outfit_plans WHERE id = $1 AND user_id = $2", [
+    id,
+    user_id,
+  ]);
 
   if (result.rowCount === 0) {
     res.status(404).json({ error: "Plan not found" });
@@ -1079,10 +1079,7 @@ router.put("/:id", async (req: Request, res: Response) => {
   };
 
   // Fetch the current outfit to verify ownership
-  const ownerResult = await pool.query(
-    `SELECT user_id, is_draft FROM outfits WHERE id = $1`,
-    [id],
-  );
+  const ownerResult = await pool.query(`SELECT user_id, is_draft FROM outfits WHERE id = $1`, [id]);
 
   if (ownerResult.rows.length === 0) {
     res.status(404).json({ error: "Outfit not found" });
