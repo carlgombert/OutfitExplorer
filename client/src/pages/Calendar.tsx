@@ -469,19 +469,20 @@ export default function Calendar() {
                 {/* Outfit thumbnail (navigates to outfit detail) */}
                 <button
                   onClick={() => navigate(`/outfits/${plan.outfit.id}`)}
-                  className="grid grid-cols-2 gap-0.5 w-14 h-14 shrink-0 bg-xp-silver border border-[#aca899] rounded overflow-hidden"
+                  className="grid grid-cols-2 grid-rows-2 gap-0.5 w-14 h-14 shrink-0 bg-xp-silver border border-[#aca899] rounded overflow-hidden"
                   title="View outfit"
                 >
                   {plan.outfit.items.slice(0, 4).map((item, i) => (
-                    <img
-                      key={i}
-                      src={item.image_data || undefined}
-                      alt={item.name}
-                      className="w-full h-full object-cover"
-                    />
+                    <div key={i} className="overflow-hidden">
+                      <img
+                        src={item.image_data || undefined}
+                        alt={item.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
                   ))}
                   {Array.from({ length: Math.max(0, 4 - plan.outfit.items.length) }).map((_, i) => (
-                    <div key={`empty-${i}`} className="bg-[#aca899]/20 w-full h-full" />
+                    <div key={`empty-${i}`} className="bg-[#aca899]/20" />
                   ))}
                 </button>
 
