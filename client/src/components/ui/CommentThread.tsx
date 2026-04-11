@@ -213,6 +213,7 @@ interface CommentThreadProps {
   isReply?: boolean;
   onReplySubmit: (parentId: string, body: string) => void;
   onDeleted: (commentId: string) => void;
+  onMobileReply?: (parentId: string, username: string) => void;
 }
 
 export default function CommentThread({
@@ -223,6 +224,7 @@ export default function CommentThread({
   isReply,
   onReplySubmit,
   onDeleted,
+  onMobileReply,
 }: CommentThreadProps) {
   const [showReplies, setShowReplies] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
@@ -253,8 +255,13 @@ export default function CommentThread({
   }
 
   function openReply() {
-    setReplyOpen(true);
-    setReplyText(`@${comment.username} `);
+    const isMobile = window.matchMedia("(max-width: 767px)").matches;
+    if (isMobile && onMobileReply) {
+      onMobileReply(comment.id, comment.username);
+    } else {
+      setReplyOpen(true);
+      setReplyText(`@${comment.username} `);
+    }
   }
 
   return (
@@ -301,6 +308,7 @@ export default function CommentThread({
                 currentUsername={currentUsername}
                 isReply={true} // Children of an expanded thread now force navigation next
                 onReplySubmit={onReplySubmit}
+                onMobileReply={onMobileReply}
                 onDeleted={(id) => {
                   onDeleted(id);
                   queryClient.invalidateQueries({

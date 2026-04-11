@@ -30,6 +30,7 @@ export default function PostDetail() {
   const navigate = useNavigate();
 
   const [commentDraft, setCommentDraft] = useState("");
+  const [replyTarget, setReplyTarget] = useState<{ parentId: string; username: string } | null>(null);
 
   const { data: outfit, isLoading, error } = useQuery({
     queryKey: qk.outfitPost(id!),
@@ -92,12 +93,24 @@ export default function PostDetail() {
       body: string;
       parent_id?: string;
     }) => createOutfitComment(outfit_id, body, parent_id),
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       setCommentDraft("");
+      setReplyTarget(null);
       queryClient.invalidateQueries({ queryKey: qk.comments(id!) });
       queryClient.invalidateQueries({ queryKey: qk.outfitPost(id!) });
+      if (variables.parent_id) {
+        queryClient.invalidateQueries({ queryKey: qk.commentReplies(variables.parent_id) });
+      }
     },
   });
+
+  // Focus the main composer when mobile reply mode is activated
+  useEffect(() => {
+    if (replyTarget) {
+      const input = document.getElementById("comment-input") as HTMLInputElement | null;
+      if (input) input.focus();
+    }
+  }, [replyTarget]);
 
   // Lock the xp-body container so the post fills the viewport with fixed bottom input
   useEffect(() => {
@@ -387,6 +400,9 @@ export default function PostDetail() {
                   onReplySubmit={(parentId: string | undefined, body: string) =>
                     commentMutation.mutate({ outfit_id: outfit.id, body, parent_id: parentId })
                   }
+                  onMobileReply={(parentId, replyUsername) =>
+                    setReplyTarget({ parentId, username: replyUsername })
+                  }
                   onDeleted={() => {
                     queryClient.invalidateQueries({ queryKey: qk.comments(outfit.id) });
                     queryClient.invalidateQueries({ queryKey: qk.outfitPost(outfit.id) });
@@ -427,18 +443,34 @@ export default function PostDetail() {
             <p className="text-xs font-bold mb-3">
               {outfit.likes_count} like{outfit.likes_count !== 1 && "s"}
             </p>
+            {replyTarget && (
+              <div className="flex items-center justify-between mb-1.5 px-2 py-1 bg-[#dfe8f0] border border-[#7f9db9] rounded text-xs text-xp-blue">
+                <span>Replying to @{replyTarget.username}</span>
+                <button
+                  type="button"
+                  onClick={() => setReplyTarget(null)}
+                  className="text-xp-muted hover:underline ml-2"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!commentDraft.trim()) return;
-                commentMutation.mutate({ outfit_id: outfit.id, body: commentDraft.trim() });
+                commentMutation.mutate({
+                  outfit_id: outfit.id,
+                  body: commentDraft.trim(),
+                  parent_id: replyTarget?.parentId,
+                });
               }}
               className="flex gap-2"
             >
               <input
                 id="comment-input"
                 type="text"
-                placeholder="Add a comment..."
+                placeholder={replyTarget ? `Reply to @${replyTarget.username}...` : "Add a comment..."}
                 className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
                 value={commentDraft}
                 onChange={(e) => setCommentDraft(e.target.value)}
