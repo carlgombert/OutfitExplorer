@@ -243,18 +243,25 @@ export default function Calendar() {
                     <button
                       key={outfit.id}
                       onClick={() => setSelectedOutfitId(outfit.id)}
-                      className={`xp-card p-2 flex flex-col items-center gap-1.5 transition-all text-left ${
+                      className={`xp-card p-2 flex flex-col items-center gap-1.5 cursor-pointer transition-all relative text-left ${
                         isSelected
-                          ? "ring-2 ring-xp-blue bg-[#e8f0f7] dark:bg-[#1e2a40] scale-[1.02]"
+                          ? "ring-4 ring-xp-green bg-[#e8f5e9] dark:bg-[#1e3a28] scale-[0.98]"
                           : "hover:bg-xp-silver"
                       }`}
                     >
-                      <div className="w-full grid grid-cols-2 gap-0.5 bg-xp-silver border border-[#aca899] rounded overflow-hidden aspect-square">
+                      {isSelected && (
+                        <div className="absolute top-1 right-1 bg-xp-green text-white rounded-full w-5 h-5 flex items-center justify-center text-xs shadow-md z-10">
+                          ✓
+                        </div>
+                      )}
+                      <div className="w-full grid grid-cols-2 gap-0.5 border border-[#aca899] rounded overflow-hidden">
                         {outfit.items.slice(0, 4).map((item, i) => (
-                          <img key={i} src={item.image_data || undefined} alt="" className="w-full h-full object-cover" />
+                          <div key={i} className="aspect-square bg-xp-silver overflow-hidden">
+                            <img src={item.image_data || undefined} alt="" className="w-full h-full object-cover" />
+                          </div>
                         ))}
                         {Array.from({ length: Math.max(0, 4 - outfit.items.length) }).map((_, i) => (
-                          <div key={i} className="bg-[#aca899]/20 w-full h-full" />
+                          <div key={i} className="aspect-square bg-[#aca899]/20" />
                         ))}
                       </div>
                       <span className="text-[10px] font-bold truncate w-full text-center">{outfit.name}</span>
