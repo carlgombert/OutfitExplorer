@@ -359,7 +359,6 @@ router.get("/friends", async (req: Request, res: Response) => {
 
 router.get("/user/:userId", async (req: Request, res: Response) => {
   const { userId } = req.params;
-  const requester_id = getUserId(req);
 
   const result = await pool.query(
     `SELECT
@@ -388,10 +387,10 @@ router.get("/user/:userId", async (req: Request, res: Response) => {
      LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
      LEFT JOIN clothing_items ci ON ci.id = oi.clothing_item_id
      WHERE o.user_id = $1
-       AND (o.is_draft = FALSE OR o.user_id = $2)
+       AND o.is_draft = FALSE
      GROUP BY o.id
      ORDER BY o.created_at DESC`,
-    [userId, requester_id],
+    [userId],
   );
 
   res.json(result.rows.map(mapOutfitRow));
@@ -861,6 +860,7 @@ router.get("/:id/post", async (req: Request, res: Response) => {
      FROM outfits o
      JOIN users u ON u.id = o.user_id
      WHERE o.id = $2
+       AND (o.is_draft = FALSE OR o.user_id = $1)
        AND (
          u.is_private = FALSE
          OR o.user_id IN (SELECT id FROM friend_ids)

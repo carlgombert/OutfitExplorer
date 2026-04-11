@@ -17,7 +17,6 @@ import StoreDetail from "./pages/StoreDetail";
 import Landing from "./pages/Landing";
 import InviteFriend from "./pages/InviteFriend";
 import Help from "./pages/Help";
-import Tutorial from "./pages/Tutorial";
 import OutfitDetail from "./pages/OutfitDetail";
 import ItemDetail from "./pages/ItemDetail";
 import { inputZoomControl } from "./hooks/InputZoomControl";
@@ -25,6 +24,10 @@ import Notifications from "./pages/Notifications";
 import PostDetail from "./pages/PostDetail";
 import CommentDetail from "./pages/CommentDetail";
 import StoreMap from "./pages/StoreMap";
+import TripPlanner from "./pages/TripPlanner";
+import TripPlannerCreate from "./pages/TripPlannerCreate";
+import TripPlannerSaved from "./pages/TripPlannerSaved";
+import TripPackingListDetail from "./pages/TripPackingListDetail";
 
 export default function App() {
   inputZoomControl();
@@ -49,21 +52,30 @@ export default function App() {
           <Route path="/outfits" element={<Outfits />} />
           <Route path="/outfits/:id" element={<OutfitDetail />} />
           <Route path="/calendar" element={<Calendar />} />
+          <Route path="/trip-planner" element={<TripPlanner />} />
+          <Route path="/trip-planner/new" element={<TripPlannerCreate />} />
+          <Route path="/trip-planner/saved" element={<TripPlannerSaved />} />
+          <Route
+            path="/trip-planner/list/:id"
+            element={<TripPackingListDetail />}
+          />
           <Route path="/post/:id" element={<PostDetail />} />
           <Route path="/comment/:id" element={<CommentDetail />} />
-           <Route path="/item/:id" element={<ItemDetail />} />
-           <Route path="/stores" element={<StoreMap />} />
-           <Route path="/stores/:id" element={<StoreDetail />} />
-           <Route path="/feed" element={<Feed />} />
+          <Route path="/item/:id" element={<ItemDetail />} />
+          <Route path="/stores" element={<StoreMap />} />
+          <Route path="/stores/:id" element={<StoreDetail />} />
+          <Route path="/feed" element={<Feed />} />
           <Route path="/friends" element={<FriendsList />} />
           <Route path="/add-friends" element={<AddFriends />} />
           <Route path="/user/:username/friends" element={<FriendsList />} />
           <Route path="/messages" element={<Messages />} />
           <Route path="/help" element={<Help />} />
-          <Route path="/tutorial" element={<Tutorial />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/stores" element={<StoreMap />} />
-          <Route path="/alerts" element={<Navigate to="/notifications" replace />} />
+          <Route
+            path="/alerts"
+            element={<Navigate to="/notifications" replace />}
+          />
           <Route path="/user/:username" element={<UserDetail />} />
         </Route>
       </Route>

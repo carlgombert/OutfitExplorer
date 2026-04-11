@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { sendMessage } from "../api/messages";
 import { useAuth } from "../context/AuthContext";
@@ -40,16 +39,6 @@ export default function Help() {
     <div className="space-y-4 max-w-md mx-auto">
       <div className="flex items-center gap-4">
         <h1 className="text-lg font-bold">Help & Support</h1>
-      </div>
-
-      <div className="xp-card p-4 space-y-2">
-        <h3 className="text-xs font-bold uppercase text-xp-muted">Feature Guide</h3>
-        <p className="text-[11px] text-xp-muted">
-          New to the app or looking to get more out of it? The Feature Guide covers every feature in depth with step-by-step instructions and use cases.
-        </p>
-        <Link to="/tutorial" className="btn-xp-green text-xs inline-flex">
-          View Feature Guide
-        </Link>
       </div>
 
       <div className="xp-card p-4 space-y-3">

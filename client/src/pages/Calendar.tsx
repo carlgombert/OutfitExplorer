@@ -1,38 +1,31 @@
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchPlannedOutfits, removeOutfitPlan, fetchOutfits, planOutfit } from "../api/outfits";
+import {
+  fetchPlannedOutfits,
+  removeOutfitPlan,
+  fetchOutfits,
+  planOutfit,
+} from "../api/outfits";
 import type { OutfitPlan } from "../api/outfits";
-
-const ChevronLeftIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <polyline points="15 18 9 12 15 6" />
-  </svg>
-);
-
-const ChevronRightIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <polyline points="9 18 15 12 9 6" />
-  </svg>
-);
-
-const XIcon = () => (
-  <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <line x1="18" y1="6" x2="6" y2="18" />
-    <line x1="6" y1="6" x2="18" y2="18" />
-  </svg>
-);
-
-const PlusIcon = () => (
-  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <line x1="12" y1="5" x2="12" y2="19" />
-    <line x1="5" y1="12" x2="19" y2="12" />
-  </svg>
-);
+import chevronLeftIcon from "../assets/chevron-left.svg";
+import chevronRightIcon from "../assets/chevron-right.svg";
+import plusIcon from "../assets/plus.svg";
+import xIcon from "../assets/x.svg";
 
 const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ];
 
 const DAY_ABBR = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -42,46 +35,43 @@ function getDaysInMonth(year: number, month: number): number {
 }
 
 function getFirstDayOfWeek(year: number, month: number): number {
-  return new Date(year, month, 1).getDay(); // 0 = Sunday
+  return new Date(year, month, 1).getDay();
 }
 
-/** Build a YYYY-MM-DD string without timezone ambiguity. */
 function toDateKey(year: number, month: number, day: number): string {
   return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-/** Format a YYYY-MM-DD key for human-readable display. */
 function formatDateKey(key: string): string {
   const [year, month, day] = key.split("-").map(Number);
   return new Date(year, month - 1, day).toLocaleDateString(undefined, {
-    weekday: "long", month: "long", day: "numeric", year: "numeric",
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
   });
 }
-
-// ── Component ─────────────────────────────────────────────────────────────────
 
 export default function Calendar() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const today = new Date();
-  const todayKey = toDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+  const todayKey = toDateKey(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
 
-  // Month navigation
   const [currentMonth, setCurrentMonth] = useState(today.getMonth());
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
-
-  // Selected day (for the detail panel below the grid)
   const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
 
-  // Scheduling view state
   const [isScheduling, setIsScheduling] = useState(false);
   const [scheduleDate, setScheduleDate] = useState("");
   const [selectedOutfitId, setSelectedOutfitId] = useState<string | null>(null);
   const [outfitPage, setOutfitPage] = useState(1);
   const outfitsPerPage = 6;
-
-  // ── Queries & mutations ───────────────────────────────────────────────────
 
   const { data: plans = [], isLoading } = useQuery({
     queryKey: ["outfitPlans"],
@@ -96,7 +86,8 @@ export default function Calendar() {
 
   const removePlanMutation = useMutation({
     mutationFn: (id: string) => removeOutfitPlan(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["outfitPlans"] }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["outfitPlans"] }),
   });
 
   const planMutation = useMutation({
@@ -120,35 +111,44 @@ export default function Calendar() {
     return map;
   }, [plans]);
 
-  /** Build the flat array of cells (prev-month padding + current + next-month padding). */
   const calendarCells = useMemo(() => {
     const daysInMonth = getDaysInMonth(currentYear, currentMonth);
     const firstDayOfWeek = getFirstDayOfWeek(currentYear, currentMonth);
 
     const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-    const prevYear  = currentMonth === 0 ? currentYear - 1 : currentYear;
+    const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
     const daysInPrevMonth = getDaysInMonth(prevYear, prevMonth);
 
     const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1;
-    const nextYear  = currentMonth === 11 ? currentYear + 1 : currentYear;
+    const nextYear = currentMonth === 11 ? currentYear + 1 : currentYear;
 
-    const cells: Array<{ key: string; day: number; isCurrentMonth: boolean }> = [];
+    const cells: Array<{ key: string; day: number; isCurrentMonth: boolean }> =
+      [];
 
-    // Trailing days from the previous month
     for (let i = firstDayOfWeek - 1; i >= 0; i--) {
       const d = daysInPrevMonth - i;
-      cells.push({ key: toDateKey(prevYear, prevMonth, d), day: d, isCurrentMonth: false });
+      cells.push({
+        key: toDateKey(prevYear, prevMonth, d),
+        day: d,
+        isCurrentMonth: false,
+      });
     }
 
-    // Current month days
     for (let d = 1; d <= daysInMonth; d++) {
-      cells.push({ key: toDateKey(currentYear, currentMonth, d), day: d, isCurrentMonth: true });
+      cells.push({
+        key: toDateKey(currentYear, currentMonth, d),
+        day: d,
+        isCurrentMonth: true,
+      });
     }
 
-    // Leading days of the next month to complete the final row
     const remaining = Math.ceil(cells.length / 7) * 7 - cells.length;
     for (let d = 1; d <= remaining; d++) {
-      cells.push({ key: toDateKey(nextYear, nextMonth, d), day: d, isCurrentMonth: false });
+      cells.push({
+        key: toDateKey(nextYear, nextMonth, d),
+        day: d,
+        isCurrentMonth: false,
+      });
     }
 
     return cells;
@@ -156,16 +156,22 @@ export default function Calendar() {
 
   const selectedDayPlans: OutfitPlan[] = plansByDate[selectedDateKey] ?? [];
 
-  // ── Navigation helpers ────────────────────────────────────────────────────
-
   function prevMonth() {
-    if (currentMonth === 0) { setCurrentMonth(11); setCurrentYear((y) => y - 1); }
-    else setCurrentMonth((m) => m - 1);
+    if (currentMonth === 0) {
+      setCurrentMonth(11);
+      setCurrentYear((y) => y - 1);
+      return;
+    }
+    setCurrentMonth((m) => m - 1);
   }
 
   function nextMonth() {
-    if (currentMonth === 11) { setCurrentMonth(0); setCurrentYear((y) => y + 1); }
-    else setCurrentMonth((m) => m + 1);
+    if (currentMonth === 11) {
+      setCurrentMonth(0);
+      setCurrentYear((y) => y + 1);
+      return;
+    }
+    setCurrentMonth((m) => m + 1);
   }
 
   function goToToday() {
@@ -181,8 +187,6 @@ export default function Calendar() {
     setIsScheduling(true);
   }
 
-  // ── Schedule view ─────────────────────────────────────────────────────────
-
   if (isScheduling) {
     return (
       <div className="space-y-4">
@@ -192,21 +196,21 @@ export default function Calendar() {
             onClick={() => setIsScheduling(false)}
             className="btn-xp flex items-center gap-1.5 text-xs"
           >
-            <ChevronLeftIcon />
+            <img src={chevronLeftIcon} alt="" className="w-3.5 h-3.5" />
             Back to Calendar
           </button>
         </div>
 
         <div className="xp-card p-4 space-y-4">
-
-          {/* Outfit picker */}
           <div className="border-t border-[#aca899] pt-4">
             <p className="text-[10px] font-bold uppercase mb-3 text-center text-xp-blue">
               Select Outfit from your collection
             </p>
 
             {loadingOutfits ? (
-              <div className="p-12 text-center text-xs text-xp-muted italic">Loading outfits...</div>
+              <div className="p-12 text-center text-xs text-xp-muted italic">
+                Loading outfits...
+              </div>
             ) : outfitsData?.data.length === 0 ? (
               <div className="p-8 text-center text-xs text-xp-muted">
                 No outfits found. Create one in the Outfits section first.
@@ -232,15 +236,29 @@ export default function Calendar() {
                       )}
                       <div className="w-full grid grid-cols-2 gap-0.5 border border-[#aca899] rounded overflow-hidden">
                         {outfit.items.slice(0, 4).map((item, i) => (
-                          <div key={i} className="aspect-square bg-xp-silver overflow-hidden">
-                            <img src={item.image_data || undefined} alt="" className="w-full h-full object-cover" />
+                          <div
+                            key={i}
+                            className="aspect-square bg-xp-silver overflow-hidden"
+                          >
+                            <img
+                              src={item.image_data || undefined}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
                           </div>
                         ))}
-                        {Array.from({ length: Math.max(0, 4 - outfit.items.length) }).map((_, i) => (
-                          <div key={i} className="aspect-square bg-[#aca899]/20" />
+                        {Array.from({
+                          length: Math.max(0, 4 - outfit.items.length),
+                        }).map((_, i) => (
+                          <div
+                            key={i}
+                            className="aspect-square bg-[#aca899]/20"
+                          />
                         ))}
                       </div>
-                      <span className="text-[10px] font-bold truncate w-full text-center">{outfit.name}</span>
+                      <span className="text-[10px] font-bold truncate w-full text-center">
+                        {outfit.name}
+                      </span>
                     </button>
                   );
                 })}
@@ -254,23 +272,26 @@ export default function Calendar() {
                   disabled={outfitPage === 1}
                   className="btn-xp flex items-center gap-1 !px-3 !py-0.5 text-[10px] disabled:opacity-40"
                 >
-                  <ChevronLeftIcon /> Prev
+                  <img src={chevronLeftIcon} alt="" className="w-3.5 h-3.5" /> Prev
                 </button>
                 <span className="text-[10px] font-bold">
                   Page {outfitPage} of {outfitsData.meta.totalPages}
                 </span>
                 <button
-                  onClick={() => setOutfitPage((p) => Math.min(outfitsData.meta.totalPages, p + 1))}
+                  onClick={() =>
+                    setOutfitPage((p) =>
+                      Math.min(outfitsData.meta.totalPages, p + 1),
+                    )
+                  }
                   disabled={outfitPage === outfitsData.meta.totalPages}
                   className="btn-xp flex items-center gap-1 !px-3 !py-0.5 text-[10px] disabled:opacity-40"
                 >
-                  Next <ChevronRightIcon />
+                  Next <img src={chevronRightIcon} alt="" className="w-3.5 h-3.5" />
                 </button>
               </div>
             )}
           </div>
 
-          {/* Actions */}
           <div className="flex justify-end gap-2 pt-4 border-t border-[#aca899]">
             <button onClick={() => setIsScheduling(false)} className="btn-xp">
               Cancel
@@ -278,10 +299,15 @@ export default function Calendar() {
             <button
               onClick={() => {
                 if (selectedOutfitId && scheduleDate) {
-                  planMutation.mutate({ outfitId: selectedOutfitId, date: scheduleDate });
+                  planMutation.mutate({
+                    outfitId: selectedOutfitId,
+                    date: scheduleDate,
+                  });
                 }
               }}
-              disabled={!selectedOutfitId || !scheduleDate || planMutation.isPending}
+              disabled={
+                !selectedOutfitId || !scheduleDate || planMutation.isPending
+              }
               className="btn-xp-green !px-6 disabled:opacity-50"
             >
               {planMutation.isPending ? "Scheduling..." : "Schedule Outfit"}
@@ -292,11 +318,8 @@ export default function Calendar() {
     );
   }
 
-  // Calendar view
-
   return (
     <div className="space-y-4">
-      {/* Page header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-lg font-bold">Outfit Calendar</h1>
         <div className="flex items-center gap-2">
@@ -306,16 +329,14 @@ export default function Calendar() {
         </div>
       </div>
 
-      {/* Calendar card */}
       <div className="xp-card p-3 space-y-2">
-        {/* Month navigation */}
         <div className="flex items-center justify-between">
           <button
             onClick={prevMonth}
             className="btn-xp !px-2 !py-1.5"
             aria-label="Previous month"
           >
-            <ChevronLeftIcon />
+            <img src={chevronLeftIcon} alt="" className="w-3.5 h-3.5" />
           </button>
           <span className="font-bold text-sm select-none">
             {MONTH_NAMES[currentMonth]} {currentYear}
@@ -325,11 +346,10 @@ export default function Calendar() {
             className="btn-xp !px-2 !py-1.5"
             aria-label="Next month"
           >
-            <ChevronRightIcon />
+            <img src={chevronRightIcon} alt="" className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Day-of-week header row */}
         <div className="grid grid-cols-7">
           {DAY_ABBR.map((d) => (
             <div
@@ -341,22 +361,22 @@ export default function Calendar() {
           ))}
         </div>
 
-        {/* Day cells */}
         {isLoading ? (
-          <div className="py-10 text-center text-xs text-xp-muted italic">Loading...</div>
+          <div className="py-10 text-center text-xs text-xp-muted italic">
+            Loading...
+          </div>
         ) : (
           <div className="grid grid-cols-7 gap-px bg-[#aca899] dark:bg-[#3a3a5c] border border-[#aca899] dark:border-[#3a3a5c]">
             {calendarCells.map((cell) => {
-              const isToday    = cell.key === todayKey;
+              const isToday = cell.key === todayKey;
               const isSelected = cell.key === selectedDateKey;
-              const cellPlans  = plansByDate[cell.key] ?? [];
+              const cellPlans = plansByDate[cell.key] ?? [];
 
               return (
                 <button
                   key={cell.key}
                   onClick={() => {
                     setSelectedDateKey(cell.key);
-                    // If the user taps a cell from an adjacent month, navigate there
                     if (!cell.isCurrentMonth) {
                       const [y, m] = cell.key.split("-").map(Number);
                       setCurrentYear(y);
@@ -365,32 +385,32 @@ export default function Calendar() {
                   }}
                   className={`
                     flex flex-col items-center justify-start pt-1 pb-1 min-h-[44px] transition-colors
-                    ${isSelected
-                      ? "bg-[#dde8f7] dark:bg-[#1e2a40]"
-                      : cell.isCurrentMonth
-                        ? "bg-white dark:bg-[#1e1e2f] hover:bg-[#f0f4fb] dark:hover:bg-[#252545]"
-                        : "bg-[#f5f3ec] dark:bg-[#181820] hover:bg-[#eae8e0] dark:hover:bg-[#222232]"
+                    ${
+                      isSelected
+                        ? "bg-[#dde8f7] dark:bg-[#1e2a40]"
+                        : cell.isCurrentMonth
+                          ? "bg-white dark:bg-[#1e1e2f] hover:bg-[#f0f4fb] dark:hover:bg-[#252545]"
+                          : "bg-[#f5f3ec] dark:bg-[#181820] hover:bg-[#eae8e0] dark:hover:bg-[#222232]"
                     }
                   `}
                 >
-                  {/* Day number */}
                   <span
                     className={`
                       text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full leading-none
-                      ${isToday
-                        ? "bg-xp-blue text-white"
-                        : isSelected
-                          ? "text-xp-blue"
-                          : cell.isCurrentMonth
-                            ? "text-[#222] dark:text-[#d4d4d4]"
-                            : "text-xp-muted dark:text-[#5a5a7a]"
+                      ${
+                        isToday
+                          ? "bg-xp-blue text-white"
+                          : isSelected
+                            ? "text-xp-blue"
+                            : cell.isCurrentMonth
+                              ? "text-[#222] dark:text-[#d4d4d4]"
+                              : "text-xp-muted dark:text-[#5a5a7a]"
                       }
                     `}
                   >
                     {cell.day}
                   </span>
 
-                  {/* Plan indicator dots (up to 3) */}
                   {cellPlans.length > 0 && (
                     <div className="flex gap-0.5 mt-0.5 flex-wrap justify-center max-w-[32px]">
                       {cellPlans.slice(0, 3).map((_, i) => (
@@ -408,7 +428,6 @@ export default function Calendar() {
         )}
       </div>
 
-      {/* Selected day detail panel */}
       <div className="xp-card p-3 space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <h2 className="text-xs font-bold uppercase tracking-wider text-xp-muted pl-1 truncate">
@@ -418,15 +437,15 @@ export default function Calendar() {
             onClick={() => openSchedule(selectedDateKey)}
             className="btn-xp-green flex items-center gap-1.5 !px-3 !py-1 text-xs shrink-0"
           >
-            <PlusIcon />
+            <img src={plusIcon} alt="" className="w-3 h-3 brightness-0 invert" />
             Add Outfit
           </button>
         </div>
 
         {selectedDayPlans.length === 0 ? (
           <p className="text-xs text-xp-muted text-center py-4">
-            No outfits planned for this day. Select a day on the calendar or click
-            {" "}<strong>Add Outfit</strong> to get started.
+            No outfits planned for this day. Select a day on the calendar or
+            click <strong>Add Outfit</strong> to get started.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
@@ -435,7 +454,6 @@ export default function Calendar() {
                 key={plan.id}
                 className="xp-card p-3 flex gap-3 items-start group transition-all"
               >
-                {/* Outfit thumbnail (navigates to outfit detail) */}
                 <button
                   onClick={() => navigate(`/outfits/${plan.outfit.id}`)}
                   className="grid grid-cols-2 grid-rows-2 gap-0.5 w-14 h-14 shrink-0 bg-xp-silver border border-[#aca899] rounded overflow-hidden"
@@ -450,23 +468,26 @@ export default function Calendar() {
                       />
                     </div>
                   ))}
-                  {Array.from({ length: Math.max(0, 4 - plan.outfit.items.length) }).map((_, i) => (
+                  {Array.from({
+                    length: Math.max(0, 4 - plan.outfit.items.length),
+                  }).map((_, i) => (
                     <div key={`empty-${i}`} className="bg-[#aca899]/20" />
                   ))}
                 </button>
 
-                {/* Outfit info */}
                 <div
                   className="min-w-0 flex-1 cursor-pointer"
                   onClick={() => navigate(`/outfits/${plan.outfit.id}`)}
                 >
-                  <h3 className="font-bold text-sm truncate">{plan.outfit.name}</h3>
+                  <h3 className="font-bold text-sm truncate">
+                    {plan.outfit.name}
+                  </h3>
                   <p className="text-[10px] text-xp-muted">
-                    {plan.outfit.items.length} item{plan.outfit.items.length !== 1 && "s"}
+                    {plan.outfit.items.length} item
+                    {plan.outfit.items.length !== 1 && "s"}
                   </p>
                 </div>
 
-                {/* Remove button — always visible for touch accessibility */}
                 <button
                   onClick={() => {
                     if (window.confirm("Remove this plan?")) {
@@ -478,12 +499,29 @@ export default function Calendar() {
                   title="Remove plan"
                   aria-label="Remove plan"
                 >
-                  <XIcon />
+                  <img src={xIcon} alt="" className="w-2.5 h-2.5 brightness-0 invert" />
                 </button>
               </div>
             ))}
           </div>
         )}
+      </div>
+
+      <div className="xp-card p-3 flex items-center justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-xs font-bold uppercase tracking-wider text-xp-muted">
+            Trip Packing
+          </h2>
+          <p className="text-xs text-xp-muted">
+            Need a trip checklist? Use the trip planner flow.
+          </p>
+        </div>
+        <button
+          onClick={() => navigate("/trip-planner")}
+          className="btn-xp-green !px-4 !py-1.5 text-xs"
+        >
+          Use Trip Planner
+        </button>
       </div>
     </div>
   );

@@ -50,7 +50,9 @@ export default function Home({ isDemo = false }: HomeProps) {
                       </p>
                       <p className="text-xp-muted">
                         Password:{" "}
-                        <span className="font-mono text-[#123f78] dark:text-[#88bbee]">outfit</span>
+                        <span className="font-mono text-[#123f78] dark:text-[#88bbee]">
+                          outfit
+                        </span>
                       </p>
                     </div>
                   </div>
@@ -68,11 +70,6 @@ export default function Home({ isDemo = false }: HomeProps) {
                     className="btn-xp"
                   >
                     Create Account
-                  </Link>
-                </div>
-                <div className="flex justify-center mb-4">
-                  <Link to="/tutorial" className="btn-xp text-xs">
-                    Feature Guide
                   </Link>
                 </div>
                 <a

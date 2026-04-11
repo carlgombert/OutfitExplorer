@@ -62,6 +62,8 @@ export default function UserDetail() {
     enabled: !!user?.id && !!canSeeOutfits,
   });
 
+  const visibleOutfits = (outfits || []).filter((outfit) => !outfit.is_draft);
+
   const friendMutation = useMutation({
     mutationFn: async () => {
       if (!username) return;
@@ -227,7 +229,7 @@ export default function UserDetail() {
               </div>
               <div className="flex justify-between text-xs">
                 <span>Total Outfits:</span>
-                <span className="font-bold">{outfits?.length || 0}</span>
+                <span className="font-bold">{visibleOutfits.length}</span>
               </div>
             </div>
           </div>
@@ -249,7 +251,7 @@ export default function UserDetail() {
                 <h2 className="text-sm font-bold flex items-center gap-2">
                   Outfits
                   <span className="text-[10px] font-normal text-xp-muted bg-xp-silver px-2 py-0.5 rounded-full border border-[#aca899]">
-                    {outfits?.length || 0}
+                    {visibleOutfits.length}
                   </span>
                 </h2>
               </div>
@@ -258,10 +260,10 @@ export default function UserDetail() {
                 <div className="xp-card p-10 text-center text-xs text-xp-muted italic">
                   Loading user outfits...
                 </div>
-              ) : outfits && outfits.length > 0 ? (
+              ) : visibleOutfits.length > 0 ? (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                    {outfits.map((outfit) => (
+                    {visibleOutfits.map((outfit) => (
                       <div
                         key={outfit.id}
                         className={`xp-card p-4 flex flex-col gap-2 relative group hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] dark:hover:bg-[#33334a] transition-all cursor-pointer ${
