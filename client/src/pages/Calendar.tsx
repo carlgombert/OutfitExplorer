@@ -225,7 +225,7 @@ export default function Calendar() {
 
           {/* Outfit picker */}
           <div className="border-t border-[#aca899] pt-4">
-            <p className="text-[10px] font-bold uppercase text-xp-muted mb-3 text-center text-xp-blue">
+            <p className="text-[10px] font-bold uppercase mb-3 text-center text-xp-blue">
               Select Outfit from your collection
             </p>
 
@@ -497,7 +497,7 @@ export default function Calendar() {
                     }
                   }}
                   disabled={removePlanMutation.isPending}
-                  className="shrink-0 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-colors cursor-pointer disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100"
+                  className="shrink-0 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 transition-colors cursor-pointer disabled:opacity-50 sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
                   title="Remove plan"
                   aria-label="Remove plan"
                 >
