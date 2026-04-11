@@ -131,6 +131,7 @@ async function runStartupMigrations() {
   await pool.query(`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS body TEXT`);
   await pool.query(`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS is_thread BOOLEAN DEFAULT FALSE`);
   await pool.query(`ALTER TABLE outfits ALTER COLUMN name DROP NOT NULL`);
+  await pool.query(`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS is_draft BOOLEAN NOT NULL DEFAULT FALSE`);
 
   // Check if old notifications table exists without recipient_id
   const checkCol = await pool.query(

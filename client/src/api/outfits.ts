@@ -10,6 +10,7 @@ export interface Outfit {
   name?: string;
   body?: string;
   is_thread?: boolean;
+  is_draft?: boolean;
   items: ClothingItem[];
   username?: string;
   avatar_data?: string;
@@ -129,11 +130,12 @@ export async function fetchOutfitLikes(id: string): Promise<OutfitLike[]> {
 export async function createOutfit(
   name: string,
   items: string[], // array of clothing item IDs
+  is_draft = false,
 ): Promise<Outfit> {
   const res = await apiFetch(`${API_BASE}/outfits`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...authHeaders() },
-    body: JSON.stringify({ name, items }),
+    body: JSON.stringify({ name, items, is_draft }),
   });
   if (!res.ok) throw new Error("Failed to create outfit");
   return res.json();
@@ -159,7 +161,7 @@ export async function deleteOutfit(id: string): Promise<void> {
 
 export async function updateOutfit(
   id: string,
-  updates: { name?: string; items?: string[] },
+  updates: { name?: string; items?: string[]; is_draft?: boolean },
 ): Promise<Outfit> {
   const res = await apiFetch(`${API_BASE}/outfits/${id}`, {
     method: "PUT",
@@ -168,6 +170,10 @@ export async function updateOutfit(
   });
   if (!res.ok) throw new Error("Failed to update outfit");
   return res.json();
+}
+
+export async function publishOutfit(id: string): Promise<Outfit> {
+  return updateOutfit(id, { is_draft: false });
 }
 
 export async function fetchUserOutfits(userId: string): Promise<Outfit[]> {
