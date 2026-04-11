@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../context/AuthContext";
 import HintBanner from "../components/HintBanner";
@@ -198,6 +199,18 @@ function StoreMapView({
           <div style="margin-top:4px">Rating: ${"★".repeat(store.rating)}${"☆".repeat(5 - store.rating)} (${store.rating}/5)</div>
           ${tagLine}
           ${noteLine}
+          <div style="margin-top:8px">
+            <a href="/stores/${store.id}" style="
+              display:inline-block;
+              background:#ece9d8;
+              border:1px solid #aca899;
+              padding:2px 8px;
+              color:#000;
+              text-decoration:none;
+              font-size:11px;
+              font-weight:bold;
+            ">View Detail</a>
+          </div>
         </div>`,
       );
 
@@ -763,10 +776,14 @@ export default function StoreMap() {
       ) : (
         <div className="space-y-3">
           {filtered.map((store) => (
-            <div key={store.id} className="xp-card p-4 flex flex-col gap-2">
-              <div className="flex items-start justify-between gap-2">
+            <div key={store.id} className="xp-card p-4 flex flex-col gap-2 relative group">
+              <Link 
+                to={`/stores/${store.id}`}
+                className="absolute inset-0 z-0"
+              />
+              <div className="flex items-start justify-between gap-2 relative z-10 pointer-events-none">
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-bold text-sm">{store.name}</span>
+                  <span className="font-bold text-sm underline pointer-events-auto cursor-pointer">{store.name}</span>
                   {store.address && (
                     <span className="text-xs text-xp-muted">
                       {store.address}

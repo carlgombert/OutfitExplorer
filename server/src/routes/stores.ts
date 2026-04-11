@@ -235,4 +235,55 @@ router.delete("/:id", writeLimit, async (req: Request, res: Response) => {
   }
 });
 
+// ── GET /api/stores/:id ──────────────────────────────────────────
+router.get("/:id", readLimit, async (req: Request, res: Response) => {
+  try {
+    const user_id = getUserId(req);
+    if (!user_id) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const { id } = req.params;
+
+    const result = await pool.query(
+      `SELECT
+         sr.*,
+         u.username,
+         u.avatar_thumbnail_data,
+         (sr.user_id = $1) AS is_own
+       FROM store_ratings sr
+       JOIN users u ON u.id = sr.user_id
+       WHERE sr.id = $2`,
+      [user_id, id],
+    );
+
+    if (result.rowCount === 0) {
+      res.status(404).json({ error: "Store rating not found" });
+      return;
+    }
+
+    const store = result.rows[0];
+
+    // Privacy check: must be owner OR friend
+    if (!store.is_own) {
+      const friendCheck = await pool.query(
+        `SELECT 1 FROM friendships
+         WHERE ((requester_id = $1 AND addressee_id = $2) OR (requester_id = $2 AND addressee_id = $1))
+         AND status = 'accepted'`,
+        [user_id, store.user_id],
+      );
+      if (friendCheck.rowCount === 0) {
+        res.status(403).json({ error: "You do not have permission to view this store rating" });
+        return;
+      }
+    }
+
+    res.json(store);
+  } catch (err) {
+    logError("GET /api/stores/:id", { id: req.params.id, user_id: getUserId(req) }, err);
+    res.status(500).json({ error: "Failed to fetch store details" });
+  }
+});
+
 export default router;

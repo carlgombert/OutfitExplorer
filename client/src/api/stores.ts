@@ -98,6 +98,14 @@ export async function deleteStoreRating(id: string): Promise<void> {
   if (!res.ok) throw new Error("Failed to delete store rating");
 }
 
+export async function fetchStoreDetail(id: string): Promise<MapStoreRating> {
+  const res = await apiFetch(`${API_BASE}/stores/${id}`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch store details");
+  return res.json();
+}
+
 /** Geocodes a place query using the Nominatim API (OpenStreetMap). */
 export async function geocodeAddress(
   query: string,

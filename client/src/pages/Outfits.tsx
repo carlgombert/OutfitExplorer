@@ -27,6 +27,7 @@ export default function Outfits() {
   const [pickerPage, setPickerPage] = useState(1);
   const pickerPerPage = 8;
 
+
   // Queries
   const { data: outfitsData, isLoading: loadingOutfits } = useQuery({
     queryKey: ["outfits", page, perPage],
@@ -63,6 +64,7 @@ export default function Outfits() {
       queryClient.invalidateQueries({ queryKey: ["outfits"] });
     },
   });
+
 
   const outfits = outfitsData?.data || [];
   const totalPages = outfitsData?.meta.totalPages || 1;
@@ -403,6 +405,7 @@ export default function Outfits() {
                     {publishMutation.isPending ? "Publishing…" : "Publish"}
                   </button>
                 )}
+                
               </div>
             ))}
           </div>

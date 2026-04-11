@@ -37,6 +37,7 @@ export default function OutfitDetail() {
   const [pickerPage, setPickerPage] = useState(1);
   const pickerPerPage = 8;
 
+
   const { data: itemsData, isLoading: loadingPickerItems } = useQuery({
     queryKey: ["items", pickerPage, pickerPerPage, filterCat, ""],
     queryFn: () => fetchItems(pickerPage, pickerPerPage, filterCat, ""),
@@ -79,6 +80,7 @@ export default function OutfitDetail() {
       queryClient.invalidateQueries({ queryKey: ["outfits"] });
     },
   });
+
 
   function handleSave() {
     const updates: { name?: string; items?: string[] } = {};
@@ -210,6 +212,7 @@ export default function OutfitDetail() {
           </>
         )}
       </div>
+
 
       {/* selected items */}
       {editing && selectedItems.length > 0 && (

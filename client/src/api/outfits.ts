@@ -49,6 +49,12 @@ export interface FeedOutfit extends Outfit {
   recent_comments: OutfitComment[];
 }
 
+export interface OutfitPlan {
+  id: string;
+  planned_date: string;
+  outfit: Outfit;
+}
+
 export async function fetchFriendsOutfits(
   page = 1,
   size = 10,
@@ -259,4 +265,33 @@ export async function createCommentLike(
   });
   if (!res.ok) throw new Error("Failed to toggle comment like");
   return res.json();
+}
+
+export async function planOutfit(
+  outfitId: string,
+  date: string, // YYYY-MM-DD
+): Promise<OutfitPlan> {
+  const res = await apiFetch(`${API_BASE}/outfits/plan`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify({ outfit_id: outfitId, planned_date: date }),
+  });
+  if (!res.ok) throw new Error("Failed to plan outfit");
+  return res.json();
+}
+
+export async function fetchPlannedOutfits(): Promise<OutfitPlan[]> {
+  const res = await apiFetch(`${API_BASE}/outfits/planned`, {
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to fetch planned outfits");
+  return res.json();
+}
+
+export async function removeOutfitPlan(id: string): Promise<void> {
+  const res = await apiFetch(`${API_BASE}/outfits/plan/${id}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!res.ok) throw new Error("Failed to remove outfit plan");
 }

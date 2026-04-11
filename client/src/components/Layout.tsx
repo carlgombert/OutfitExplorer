@@ -13,6 +13,7 @@ import messageIcon from "../assets/message.svg";
 import networkIcon from "../assets/network.svg";
 import helpIcon from "../assets/help.svg";
 import hangerIcon from "../assets/hanger.svg";
+import calendarIcon from "../assets/calender.svg";
 import alertIcon from "../assets/alert.svg";
 import storeIcon from "../assets/store.svg";
 import logo from "../assets/logo.png";
@@ -57,7 +58,8 @@ export default function Layout() {
     { to: "/closet", label: "/closet", icon: closetIcon },
     { to: "/outfits", label: "/outfits", icon: hangerIcon },
     { to: "/feed", label: "/feed", icon: networkIcon },
-    { to: "/notifications", label: "/notifications", icon: alertIcon },
+    { to: "/notifications", label: "/notifs", icon: alertIcon },
+    { to: "/calendar", label: "/calendar", icon: calendarIcon },
     { to: "/stores", label: "/stores", icon: storeIcon },
     { to: "/friends", label: "/friends", icon: friendsIcon },
     { to: "/messages", label: "/messages", icon: messageIcon },
@@ -113,16 +115,16 @@ export default function Layout() {
             })}
           </nav>
 
-           {/* Page content */}
-           <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
-             <div className="p-2 space-y-2">
-               <HintBanner
-                 hintId="pwa-ios-standalone"
-                 message="Using an iPhone? Open Safari, tap share and tap 'Add to Home Screen' for the full app experience and reliable notifications."
-               />
-             </div>
-             <Outlet />
-           </div>
+          {/* Page content */}
+          <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
+            <div className="p-2 space-y-2">
+              <HintBanner
+                hintId="pwa-ios-standalone"
+                message="Using an iPhone or a Mac? Open Safari, tap share and tap 'Add to Home Screen' for the full app experience and reliable notifications."
+              />
+            </div>
+            <Outlet />
+          </div>
         </div>
       </div>
 
@@ -131,22 +133,22 @@ export default function Layout() {
         {links.slice(0, 4).map(({ to, label, icon }) => {
           const isNotificationsLink = to === "/notifications";
           return (
-          <NavLink
-            key={to}
-            to={to}
-            onClick={() => setMobileMenuOpen(false)}
-            className={({ isActive }) =>
-              `relative flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${isActive ? "bg-white/20" : ""}`
-            }
-          >
-            {isNotificationsLink && unreadNotifCount > 0 && (
-              <span className="absolute top-0 right-0 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
-                {unreadNotifCount > 99 ? "99+" : unreadNotifCount}
-              </span>
-            )}
-            <img src={icon} alt="" className="w-5 h-5 brightness-0 invert" />
-            <span>{label.replaceAll("/", "")}</span>
-          </NavLink>
+            <NavLink
+              key={to}
+              to={to}
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                `relative flex flex-col items-center gap-0.5 px-2 py-1 rounded text-white text-[10px] leading-tight ${isActive ? "bg-white/20" : ""}`
+              }
+            >
+              {isNotificationsLink && unreadNotifCount > 0 && (
+                <span className="absolute top-0 right-0 min-w-4 h-4 px-1 rounded-full bg-[#d40000] text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                  {unreadNotifCount > 99 ? "99+" : unreadNotifCount}
+                </span>
+              )}
+              <img src={icon} alt="" className="w-5 h-5 brightness-0 invert" />
+              <span>{label.replaceAll("/", "")}</span>
+            </NavLink>
           );
         })}
         {/* More button */}

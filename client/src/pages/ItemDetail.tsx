@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
 import { fetchItem, deleteItem, updateItem } from "../api/items";
+import { fetchMyStores } from "../api/stores";
 import { useAuth } from "../context/useAuth";
 import { loadModel, classifyImage } from "../util/classifier";
 import pictureIcon from "../assets/picture.svg";
@@ -68,6 +69,14 @@ export default function ItemDetail() {
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState("");
   const [editCategory, setEditCategory] = useState("");
+  const [editStoreId, setEditStoreId] = useState<string | null>(null);
+
+  // Fetch my stores for selection
+  const { data: myStores = [] } = useQuery({
+    queryKey: ["my-stores"],
+    queryFn: fetchMyStores,
+    enabled: editing,
+  });
 
   // Image / crop state for edit mode
   const [rawSrc, setRawSrc] = useState<string | null>(null);
@@ -87,6 +96,7 @@ export default function ItemDetail() {
     if (item) {
       setEditName(item.name);
       setEditCategory(item.category);
+      setEditStoreId(item.store_id || null);
     }
   }, [item]);
 
@@ -129,7 +139,7 @@ export default function ItemDetail() {
   }
 
   const updateMutation = useMutation({
-    mutationFn: async (updates: { name?: string; category?: string; image?: string; thumbnail?: string }) =>
+    mutationFn: async (updates: { name?: string; category?: string; image?: string; thumbnail?: string; store_id?: string | null }) =>
       updateItem(id!, updates),
     onSuccess: (updated) => {
       queryClient.setQueryData(["item", id], updated);
@@ -146,11 +156,13 @@ export default function ItemDetail() {
       category?: string;
       image?: string;
       thumbnail?: string;
+      store_id?: string | null;
     } = {};
 
     if (editName.trim() && editName.trim() !== item?.name)
       updates.name = editName.trim();
     if (editCategory !== item?.category) updates.category = editCategory;
+    if (editStoreId !== (item?.store_id || null)) updates.store_id = editStoreId;
 
     if (croppedSrc) {
       updates.image = croppedSrc;
@@ -168,6 +180,7 @@ export default function ItemDetail() {
     if (item) {
       setEditName(item.name);
       setEditCategory(item.category);
+      setEditStoreId(item.store_id || null);
     }
     setCroppedSrc(null);
     setRawSrc(null);
@@ -278,6 +291,21 @@ export default function ItemDetail() {
               </div>
             </div>
 
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-left">Purchased From (Store)</label>
+              <select
+                value={editStoreId || ""}
+                onChange={(e) => setEditStoreId(e.target.value || null)}
+                className="w-full rounded border border-[#7f9db9] bg-white px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-xp-blue"
+              >
+                <option value="">No store associated</option>
+                {myStores.map(s => (
+                  <option key={s.id} value={s.id}>{s.name} ({s.rating}★)</option>
+                ))}
+              </select>
+              <p className="text-[10px] text-xp-muted">Link this item to one of your rated stores.</p>
+            </div>
+
             {/* Photo upload section */}
             <div className="flex flex-col gap-1">
               <label className="text-xs font-semibold text-left">Photo</label>
@@ -347,6 +375,11 @@ export default function ItemDetail() {
               {item.category} •{" "}
               {new Date(item.created_at).toLocaleDateString()}
             </p>
+            {item.store_id && (
+              <p className="text-xs mt-2 font-semibold">
+                From: <Link to={`/stores/${item.store_id}`} className="text-xp-blue hover:underline">{item.store_name}</Link>
+              </p>
+            )}
           </>
         )}
       </div>

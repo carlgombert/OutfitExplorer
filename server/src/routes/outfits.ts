@@ -909,6 +909,111 @@ router.get("/:id/post", async (req: Request, res: Response) => {
   res.json(outfit);
 });
 
+// ── Outfit Planning ───────────────────────────────────────────
+router.post("/plan", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { outfit_id, planned_date } = req.body;
+  if (!outfit_id || !planned_date) {
+    res.status(400).json({ error: "outfit_id and planned_date are required" });
+    return;
+  }
+
+  // Verify ownership
+  const ownership = await pool.query(
+    "SELECT id FROM outfits WHERE id = $1 AND user_id = $2",
+    [outfit_id, user_id],
+  );
+  if (ownership.rows.length === 0) {
+    res.status(404).json({ error: "Outfit not found" });
+    return;
+  }
+
+  const result = await pool.query(
+    "INSERT INTO outfit_plans (user_id, outfit_id, planned_date) VALUES ($1, $2, $3) RETURNING id, outfit_id, planned_date",
+    [user_id, outfit_id, planned_date],
+  );
+
+  res.status(201).json(result.rows[0]);
+});
+
+router.get("/planned", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const result = await pool.query(
+    `SELECT
+       op.id AS plan_id,
+       op.planned_date,
+       o.id,
+       o.name,
+       o.is_draft,
+       o.created_at,
+       COALESCE(
+         jsonb_agg(
+           jsonb_build_object(
+             'id',         ci.id,
+             'name',       ci.name,
+             'category',   ci.category,
+             'image_data', ci.image_data,
+             'image_key', ci.image_key,
+             'thumbnail_key', ci.thumbnail_key,
+             'position',   oi.position
+           ) ORDER BY oi.position
+         ) FILTER (WHERE ci.id IS NOT NULL),
+         '[]'::jsonb
+       ) AS items
+     FROM outfit_plans op
+     JOIN outfits o ON o.id = op.outfit_id
+     LEFT JOIN outfit_items oi ON oi.outfit_id = o.id
+     LEFT JOIN clothing_items ci ON ci.id = oi.clothing_item_id
+     WHERE op.user_id = $1
+     GROUP BY op.id, o.id
+     ORDER BY op.planned_date DESC, op.created_at DESC`,
+    [user_id],
+  );
+
+  const plans = result.rows.map((row) => {
+    const outfit = mapOutfitRow(row);
+    return {
+      id: row.plan_id,
+      planned_date: row.planned_date,
+      outfit,
+    };
+  });
+
+  res.json(plans);
+});
+
+router.delete("/plan/:id", async (req: Request, res: Response) => {
+  const user_id = getUserId(req);
+  if (!user_id) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const { id } = req.params;
+
+  const result = await pool.query(
+    "DELETE FROM outfit_plans WHERE id = $1 AND user_id = $2",
+    [id, user_id],
+  );
+
+  if (result.rowCount === 0) {
+    res.status(404).json({ error: "Plan not found" });
+    return;
+  }
+
+  res.status(204).send();
+});
+
 router.get("/:id", async (req: Request, res: Response) => {
   const user_id = getUserId(req);
   if (!user_id) {

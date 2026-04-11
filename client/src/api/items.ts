@@ -18,6 +18,8 @@ export interface ClothingItem {
   color_h?: number;
   color_s?: number;
   color_l?: number;
+  store_id?: string;
+  store_name?: string;
   created_at: string;
 }
 
@@ -32,6 +34,7 @@ export async function fetchItems(
   size = 20,
   category = "All",
   search = "",
+  store_id = "",
 ): Promise<PaginatedItems> {
   const q = new URLSearchParams({
     page: String(page),
@@ -39,6 +42,7 @@ export async function fetchItems(
   });
   if (category !== "All") q.set("category", category);
   if (search.trim()) q.set("search", search.trim());
+  if (store_id) q.set("store_id", store_id);
 
   const res = await apiFetch(`${API_BASE}/items?${q.toString()}`, {
     headers: authHeaders(),
@@ -96,7 +100,8 @@ export async function updateItem(
     category?: string;
     image?: string;
     thumbnail?: string;
-    color?: { hex: string; h: number; s: number; l: number }
+    color?: { hex: string; h: number; s: number; l: number };
+    store_id?: string | null;
   },
 ): Promise<ClothingItem> {
   const payload: any = { ...updates };

@@ -12,6 +12,8 @@ import UserDetail from "./pages/UserDetail";
 import Messages from "./pages/Messages";
 import Login from "./pages/Login";
 import CreateAccount from "./pages/CreateAccount";
+import Calendar from "./pages/Calendar";
+import StoreDetail from "./pages/StoreDetail";
 import Landing from "./pages/Landing";
 import InviteFriend from "./pages/InviteFriend";
 import Help from "./pages/Help";
@@ -45,10 +47,13 @@ export default function App() {
           <Route path="/closet" element={<Closet />} />
           <Route path="/outfits" element={<Outfits />} />
           <Route path="/outfits/:id" element={<OutfitDetail />} />
+          <Route path="/calendar" element={<Calendar />} />
           <Route path="/post/:id" element={<PostDetail />} />
           <Route path="/comment/:id" element={<CommentDetail />} />
-          <Route path="/item/:id" element={<ItemDetail />} />
-          <Route path="/feed" element={<Feed />} />
+           <Route path="/item/:id" element={<ItemDetail />} />
+           <Route path="/stores" element={<StoreMap />} />
+           <Route path="/stores/:id" element={<StoreDetail />} />
+           <Route path="/feed" element={<Feed />} />
           <Route path="/friends" element={<FriendsList />} />
           <Route path="/add-friends" element={<AddFriends />} />
           <Route path="/user/:username/friends" element={<FriendsList />} />

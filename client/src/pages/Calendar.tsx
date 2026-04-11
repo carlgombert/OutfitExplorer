@@ -1,210 +1,311 @@
-import { useState } from 'react'
-
-interface ClothingItem {
-  id: string
-  name: string
-  emoji: string
-}
-
-const SAVED_OUTFITS = [
-  { id: 'o1', name: 'Casual Friday', items: [
-    { id: 'c1', name: 'White T-Shirt', emoji: '👕' },
-    { id: 'c4', name: 'Black Jeans', emoji: '👖' },
-    { id: 'c7', name: 'White Sneakers', emoji: '👟' },
-  ]},
-  { id: 'o2', name: 'Smart Casual', items: [
-    { id: 'c3', name: 'Flannel Shirt', emoji: '👔' },
-    { id: 'c6', name: 'Cargo Pants', emoji: '👖' },
-    { id: 'c8', name: 'Black Boots', emoji: '🥾' },
-  ]},
-  { id: 'o3', name: 'Weekend Chill', items: [
-    { id: 'c2', name: 'Blue Hoodie', emoji: '🧥' },
-    { id: 'c5', name: 'Khaki Shorts', emoji: '🩳' },
-    { id: 'c7', name: 'White Sneakers', emoji: '👟' },
-    { id: 'c9', name: 'Baseball Cap', emoji: '🧢' },
-  ]},
-  { id: 'o4', name: 'Dark Monochrome', items: [
-    { id: 'c2', name: 'Blue Hoodie', emoji: '🧥' },
-    { id: 'c4', name: 'Black Jeans', emoji: '👖' },
-    { id: 'c8', name: 'Black Boots', emoji: '🥾' },
-    { id: 'c10', name: 'Silver Watch', emoji: '⌚' },
-  ]},
-]
-
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-function getDaysInMonth(year: number, month: number) {
-  return new Date(year, month + 1, 0).getDate()
-}
-
-function getFirstDayOfMonth(year: number, month: number) {
-  return new Date(year, month, 1).getDay()
-}
-
-function formatMonthYear(year: number, month: number) {
-  return new Date(year, month).toLocaleString('default', { month: 'long', year: 'numeric' })
-}
-
-function toKey(y: number, m: number, d: number) {
-  return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-}
+import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { fetchPlannedOutfits, removeOutfitPlan, fetchOutfits, planOutfit } from "../api/outfits";
+import type { OutfitPlan } from "../api/outfits";
 
 export default function Calendar() {
-  const today = new Date()
-  const [year, setYear] = useState(today.getFullYear())
-  const [month, setMonth] = useState(today.getMonth())
-  const [planned, setPlanned] = useState<Record<string, { outfitId: string; outfitName: string; items: ClothingItem[] }>>({})
-  const [selectedDay, setSelectedDay] = useState<number | null>(null)
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const daysInMonth = getDaysInMonth(year, month)
-  const firstDay = getFirstDayOfMonth(year, month)
-  const todayKey = toKey(today.getFullYear(), today.getMonth(), today.getDate())
+  // Navigation state (Year/Month)
+  const today = new Date();
+  const [currentMonth, setCurrentMonth] = useState(today.getMonth());
+  const [currentYear, setCurrentYear] = useState(today.getFullYear());
+  
+  // Scheduling state
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedOutfitId, setSelectedOutfitId] = useState<string | null>(null);
+  const [outfitPage, setOutfitPage] = useState(1);
+  const outfitsPerPage = 6;
+
+  const { data: plans = [], isLoading } = useQuery({
+    queryKey: ["outfitPlans"],
+    queryFn: fetchPlannedOutfits,
+  });
+  
+  const { data: outfitsData, isLoading: loadingOutfits } = useQuery({
+    queryKey: ["outfits", outfitPage, outfitsPerPage],
+    queryFn: () => fetchOutfits(outfitPage, outfitsPerPage),
+    enabled: isScheduling,
+  });
+
+  const removePlanMutation = useMutation({
+    mutationFn: (id: string) => removeOutfitPlan(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["outfitPlans"] });
+    },
+  });
+
+  const planMutation = useMutation({
+    mutationFn: ({ outfitId, date }: { outfitId: string; date: string }) =>
+      planOutfit(outfitId, date),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["outfitPlans"] });
+      setIsScheduling(false);
+      setSelectedOutfitId(null);
+      setSelectedDate("");
+    },
+  });
+
+  // Filter and group plans by date
+  const groupedPlans = useMemo(() => {
+    const grouped: Record<string, OutfitPlan[]> = {};
+    
+    // Filter plans for the selected month/year
+    const filtered = plans.filter((plan) => {
+      const planDate = new Date(plan.planned_date);
+      return planDate.getMonth() === currentMonth && planDate.getFullYear() === currentYear;
+    });
+
+    // Sort plans by date
+    filtered.sort((a, b) => new Date(a.planned_date).getTime() - new Date(b.planned_date).getTime());
+
+    filtered.forEach((plan) => {
+      const dateKey = new Date(plan.planned_date).toLocaleDateString(undefined, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric'
+      });
+      if (!grouped[dateKey]) grouped[dateKey] = [];
+      grouped[dateKey].push(plan);
+    });
+
+    return grouped;
+  }, [plans, currentMonth, currentYear]);
 
   function prevMonth() {
-    if (month === 0) { setYear(y => y - 1); setMonth(11) }
-    else setMonth(m => m - 1)
-    setSelectedDay(null)
+    if (currentMonth === 0) {
+      setCurrentMonth(11);
+      setCurrentYear((y) => y - 1);
+    } else {
+      setCurrentMonth((m) => m - 1);
+    }
   }
 
   function nextMonth() {
-    if (month === 11) { setYear(y => y + 1); setMonth(0) }
-    else setMonth(m => m + 1)
-    setSelectedDay(null)
+    if (currentMonth === 11) {
+      setCurrentMonth(0);
+      setCurrentYear((y) => y + 1);
+    } else {
+      setCurrentMonth((m) => m + 1);
+    }
   }
 
-  function assignOutfit(outfitId: string) {
-    if (selectedDay === null) return
-    const outfit = SAVED_OUTFITS.find(o => o.id === outfitId)
-    if (!outfit) return
-    const key = toKey(year, month, selectedDay)
-    setPlanned(prev => ({ ...prev, [key]: { outfitId, outfitName: outfit.name, items: outfit.items } }))
-  }
-
-  function clearDay() {
-    if (selectedDay === null) return
-    const key = toKey(year, month, selectedDay)
-    setPlanned(prev => {
-      const next = { ...prev }
-      delete next[key]
-      return next
-    })
-  }
-
-  const selectedKey = selectedDay !== null ? toKey(year, month, selectedDay) : null
-  const selectedOutfit = selectedKey ? planned[selectedKey] : null
-
-  // Build calendar grid cells
-  const cells: (number | null)[] = []
-  for (let i = 0; i < firstDay; i++) cells.push(null)
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d)
-  while (cells.length % 7 !== 0) cells.push(null)
+  const monthName = new Date(currentYear, currentMonth).toLocaleString(undefined, { month: 'long' });
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-lg font-bold">📅 Outfit Planner</h2>
-
-      {/* Month navigation */}
-      <div className="flex items-center justify-between">
-        <button onClick={prevMonth} className="btn-xp px-3 py-1 text-sm">◀ Prev</button>
-        <span className="font-bold text-sm">{formatMonthYear(year, month)}</span>
-        <button onClick={nextMonth} className="btn-xp px-3 py-1 text-sm">Next ▶</button>
-      </div>
-
-      {/* Calendar grid */}
-      <div className="grid grid-cols-7 gap-px bg-[#aca899] dark:bg-[#3a3a5c] border border-[#aca899] dark:border-[#3a3a5c] rounded-sm overflow-hidden">
-        {/* Day headers */}
-        {DAY_NAMES.map(d => (
-          <div key={d} className="bg-xp-silver text-center text-[10px] font-bold py-1 uppercase tracking-wide">{d}</div>
-        ))}
-
-        {/* Day cells */}
-        {cells.map((day, i) => {
-          if (day === null) return <div key={`e-${i}`} className="bg-xp-panel min-h-[60px] md:min-h-[80px]" />
-          const key = toKey(year, month, day)
-          const isToday = key === todayKey
-          const isSelected = day === selectedDay
-          const entry = planned[key]
-          return (
-            <button
-              key={key}
-              onClick={() => setSelectedDay(day === selectedDay ? null : day)}
-              className={`bg-white dark:bg-[#1e1e2f] dark:text-[#d4d4d4] text-left flex flex-col p-1 min-h-[60px] md:min-h-[80px] transition-colors cursor-pointer
-                ${isSelected ? 'ring-2 ring-inset ring-xp-blue bg-blue-50 dark:bg-[#1e2a3a]' : 'hover:bg-blue-50/50 dark:hover:bg-[#252545]'}
-                ${isToday ? 'font-bold' : ''}`}
+    <div className="space-y-4">
+      {isScheduling ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <h1 className="text-lg font-bold">Schedule New Outfit</h1>
+            <button 
+              onClick={() => setIsScheduling(false)} 
+              className="btn-xp text-xs"
             >
-              <span className={`text-[11px] leading-none ${isToday ? 'bg-xp-blue text-white rounded-full w-5 h-5 flex items-center justify-center' : ''}`}>
-                {day}
-              </span>
-              {entry && (
-                <div className="mt-0.5 flex flex-wrap gap-0.5 overflow-hidden">
-                  {entry.items.slice(0, 3).map(item => (
-                    <span key={item.id} className="text-xs leading-none">{item.emoji}</span>
-                  ))}
-                  {entry.items.length > 3 && <span className="text-[9px] text-xp-muted">+{entry.items.length - 3}</span>}
-                </div>
-              )}
-              {entry && (
-                <span className="text-[8px] text-xp-muted truncate w-full mt-auto leading-tight hidden md:block">{entry.outfitName}</span>
-              )}
+              &larr; Back to Calendar
             </button>
-          )
-        })}
-      </div>
-
-      {/* Selected day panel */}
-      {selectedDay !== null && (
-        <div className="xp-card flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-sm">
-              {new Date(year, month, selectedDay).toLocaleDateString('default', { weekday: 'long', month: 'long', day: 'numeric' })}
-            </h3>
-            <button onClick={() => setSelectedDay(null)} className="text-xs text-xp-muted hover:text-xp-text">✕ Close</button>
           </div>
 
-          {selectedOutfit ? (
-            <div className="flex flex-col gap-2">
+          <div className="xp-card p-4 space-y-4">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-xs text-xp-muted">Plan an outfit for a specific date.</p>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-xp-blue">Planned:</span>
-                <span className="text-sm font-bold">{selectedOutfit.outfitName}</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {selectedOutfit.items.map(item => (
-                  <div key={item.id} className="flex items-center gap-1 bg-xp-silver px-2 py-1 rounded text-xs">
-                    <span>{item.emoji}</span>
-                    <span>{item.name}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-2 mt-1">
-                <button onClick={clearDay} className="btn-xp text-xs px-3 py-1">Remove Outfit</button>
+                <label className="text-[10px] font-bold uppercase text-xp-muted">Date:</label>
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => setSelectedDate(e.target.value)}
+                  className="rounded border border-[#7f9db9] bg-white px-2 py-0.5 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                />
               </div>
             </div>
-          ) : (
-            <div className="flex flex-col gap-2">
-              <p className="text-xs text-xp-muted">No outfit planned. Choose one below:</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {SAVED_OUTFITS.map(outfit => (
+
+            <div className="border-t border-[#aca899] pt-4">
+              <p className="text-[10px] font-bold uppercase text-xp-muted mb-2 text-center text-xp-blue">Select Outfit from your collection</p>
+              
+              {loadingOutfits ? (
+                <div className="p-12 text-center text-xs text-xp-muted italic">Loading outfits...</div>
+              ) : outfitsData?.data.length === 0 ? (
+                <div className="p-8 text-center text-xs text-xp-muted">No outfits found. Click "+ Add Outfit" to create one.</div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                  {outfitsData?.data.map((outfit) => {
+                    const isSelected = selectedOutfitId === outfit.id;
+                    return (
+                      <button
+                        key={outfit.id}
+                        onClick={() => setSelectedOutfitId(outfit.id)}
+                        className={`xp-card p-2 flex flex-col items-center gap-1.5 transition-all relative text-left ${
+                          isSelected ? "ring-2 ring-xp-blue bg-[#e8f0f7] scale-[1.02]" : "hover:bg-xp-silver"
+                        }`}
+                      >
+                        <div className="w-full grid grid-cols-2 gap-0.5 bg-xp-silver border border-[#aca899] rounded overflow-hidden aspect-square">
+                          {outfit.items.slice(0, 4).map((item, i) => (
+                            <img key={i} src={item.image_data || undefined} alt="" className="w-full h-full object-cover" />
+                          ))}
+                          {Array.from({ length: Math.max(0, 4 - outfit.items.length) }).map((_, i) => (
+                            <div key={i} className="bg-[#aca899]/20 w-full h-full" />
+                          ))}
+                        </div>
+                        <span className="text-[10px] font-bold truncate w-full text-center">{outfit.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Outfit Pagination */}
+              {outfitsData && outfitsData.meta.totalPages > 1 && (
+                <div className="flex items-center justify-center gap-2 mt-6 pb-2">
                   <button
-                    key={outfit.id}
-                    onClick={() => assignOutfit(outfit.id)}
-                    className="xp-card flex items-center gap-2 text-left hover:ring-2 hover:ring-xp-blue transition-shadow cursor-pointer"
+                    onClick={() => setOutfitPage(p => Math.max(1, p - 1))}
+                    disabled={outfitPage === 1}
+                    className="btn-xp !px-3 !py-0.5 text-[10px]"
                   >
-                    <div className="flex gap-0.5 text-lg shrink-0">
-                      {outfit.items.slice(0, 3).map(item => (
-                        <span key={item.id}>{item.emoji}</span>
-                      ))}
-                    </div>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-sm font-bold truncate">{outfit.name}</span>
-                      <span className="text-[10px] text-xp-muted">{outfit.items.length} items</span>
-                    </div>
+                    ← Prev
                   </button>
-                ))}
+                  <span className="text-[10px] font-bold">Page {outfitPage} of {outfitsData.meta.totalPages}</span>
+                  <button
+                    onClick={() => setOutfitPage(p => Math.min(outfitsData.meta.totalPages, p + 1))}
+                    disabled={outfitPage === outfitsData.meta.totalPages}
+                    className="btn-xp !px-3 !py-0.5 text-[10px]"
+                  >
+                    Next →
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-4 border-t border-[#aca899]">
+              <button 
+                onClick={() => setIsScheduling(false)} 
+                className="btn-xp"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={() => {
+                  if (selectedOutfitId && selectedDate) {
+                    planMutation.mutate({ outfitId: selectedOutfitId, date: selectedDate });
+                  }
+                }} 
+                disabled={!selectedOutfitId || !selectedDate || planMutation.isPending}
+                className="btn-xp-green !px-6"
+              >
+                {planMutation.isPending ? "Scheduling..." : "Schedule Outfit"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <h1 className="text-lg font-bold">Outfit Calendar</h1>
+            <div className="flex items-center gap-2">
+              <button onClick={prevMonth} className="btn-xp !px-2">←</button>
+              <div className="xp-card px-4 py-1.5 flex items-center justify-center font-bold text-sm min-w-[120px]">
+                {monthName} {currentYear}
               </div>
+              <button onClick={nextMonth} className="btn-xp !px-2">→</button>
+              <button 
+                onClick={() => {
+                  setCurrentMonth(today.getMonth());
+                  setCurrentYear(today.getFullYear());
+                }} 
+                className="btn-xp text-xs ml-2"
+              >
+                Today
+              </button>
+              <button 
+                onClick={() => {
+                  setSelectedDate(new Date().toISOString().split('T')[0]);
+                  setIsScheduling(true);
+                }}
+                className="btn-xp-green text-xs"
+              >
+                + Add Plan
+              </button>
+            </div>
+          </div>
+
+          {isLoading ? (
+            <div className="xp-card p-12 text-center text-xp-muted">
+              <p className="text-sm">Loading your schedule…</p>
+            </div>
+          ) : Object.keys(groupedPlans).length === 0 ? (
+            <div className="xp-card p-12 text-center text-xp-muted">
+              <p className="text-sm mb-2">No outfits planned for this month</p>
+              <p className="text-xs">
+                Click <strong>"+ Add Plan"</strong> above to schedule an outfit!
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {Object.entries(groupedPlans).map(([dateLabel, dayPlans]) => (
+                <div key={dateLabel} className="space-y-3">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-xp-muted pl-1 border-l-4 border-xp-blue">
+                    {dateLabel}
+                  </h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                    {dayPlans.map((plan) => (
+                      <div
+                        key={plan.id}
+                        className="xp-card p-4 flex flex-col gap-2 relative group transition-all"
+                      >
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (window.confirm("Remove this plan?")) {
+                              removePlanMutation.mutate(plan.id);
+                            }
+                          }}
+                          disabled={removePlanMutation.isPending}
+                          className="absolute top-2 right-2 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] leading-none flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600 cursor-pointer z-10"
+                          title="Remove plan"
+                        >
+                          ✕
+                        </button>
+                        
+                        <div 
+                          onClick={() => navigate(`/outfits/${plan.outfit.id}`)}
+                          className="cursor-pointer"
+                        >
+                          <div className="grid grid-cols-2 gap-1.5 mb-2">
+                            {plan.outfit.items.slice(0, 4).map((item, i) => (
+                              <img
+                                key={i}
+                                src={item.image_data || undefined}
+                                alt={item.name}
+                                className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden object-cover"
+                              />
+                            ))}
+                            {Array.from({ length: Math.max(0, 4 - plan.outfit.items.length) }).map((_, i) => (
+                              <div
+                                key={`empty-${i}`}
+                                className="aspect-square rounded bg-xp-silver flex items-center justify-center text-xl border border-[#aca899] text-xp-muted"
+                              >
+                                —
+                              </div>
+                            ))}
+                          </div>
+                          <h3 className="font-bold text-sm truncate">{plan.outfit.name}</h3>
+                          <p className="text-[10px] text-xp-muted">
+                            {plan.outfit.items.length} item{plan.outfit.items.length !== 1 && "s"}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>
       )}
     </div>
-  )
+  );
 }

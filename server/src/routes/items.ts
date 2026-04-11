@@ -78,6 +78,7 @@ router.get("/", async (req: Request, res: Response) => {
   const offset = (page - 1) * size;
   const category = req.query.category as string;
   const search = req.query.search as string;
+  const store_id = req.query.store_id as string;
 
   let baseQuery = "FROM clothing_items WHERE user_id = $1";
   const params: any[] = [user_id];
@@ -90,6 +91,11 @@ router.get("/", async (req: Request, res: Response) => {
   if (search && search.trim() !== "") {
     params.push(`%${search.trim()}%`);
     baseQuery += ` AND name ILIKE $${params.length}`;
+  }
+
+  if (store_id) {
+    params.push(store_id);
+    baseQuery += ` AND store_id = $${params.length}`;
   }
 
   const countResult = await pool.query(`SELECT COUNT(*) ${baseQuery}`, params);
@@ -326,6 +332,7 @@ router.get("/:id", async (req: Request, res: Response) => {
   // Check if current user is owner OR if they are friends with the owner
   const result = await pool.query(
     `SELECT ci.*, u.username as owner_username,
+            sr.name as store_name,
             EXISTS (
               SELECT 1 FROM friendships 
               WHERE ((requester_id = $1 AND addressee_id = ci.user_id) OR (addressee_id = $1 AND requester_id = ci.user_id))
@@ -333,6 +340,7 @@ router.get("/:id", async (req: Request, res: Response) => {
             ) AS is_friend
      FROM clothing_items ci
      JOIN users u ON u.id = ci.user_id
+     LEFT JOIN store_ratings sr ON sr.id = ci.store_id
      WHERE ci.id = $2`,
     [user_id, id],
   );
@@ -361,10 +369,10 @@ router.put("/:id", async (req: Request, res: Response) => {
   }
 
   const { id } = req.params;
-  const { name, category, color_hex, color_h, color_s, color_l } = req.body;
+  const { name, category, color_hex, color_h, color_s, color_l, store_id } = req.body;
 
-  if (!name && !category && color_hex === undefined) {
-    res.status(400).json({ error: "At least one of name, category, or color is required" });
+  if (!name && !category && color_hex === undefined && store_id === undefined) {
+    res.status(400).json({ error: "At least one field is required to update" });
     return;
   }
 
@@ -395,6 +403,10 @@ router.put("/:id", async (req: Request, res: Response) => {
   if (color_l !== undefined) {
     sets.push(`color_l = $${idx++}`);
     params.push(color_l);
+  }
+  if (store_id !== undefined) {
+    sets.push(`store_id = $${idx++}`);
+    params.push(store_id || null);
   }
 
   params.push(id, user_id);

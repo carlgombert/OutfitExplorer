@@ -276,6 +276,24 @@ async function runStartupMigrations() {
   await pool.query(
     "CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id)",
   );
+
+  // ── Outfit Planning ───────────────────────────────────────────
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS outfit_plans (
+      id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+      user_id      UUID        NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      outfit_id    UUID        NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+      planned_date DATE        NOT NULL,
+      created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(
+    "CREATE INDEX IF NOT EXISTS idx_outfit_plans_user_date ON outfit_plans(user_id, planned_date DESC)",
+  );
+
+  await pool.query(
+    "ALTER TABLE clothing_items ADD COLUMN IF NOT EXISTS store_id UUID REFERENCES store_ratings(id) ON DELETE SET NULL",
+  );
 }
 
 async function runDatabaseNetworkPreflight() {
