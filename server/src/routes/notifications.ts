@@ -295,4 +295,70 @@ router.post("/mark-read", async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * POST /api/notifications/subscribe
+ */
+router.post("/subscribe", async (req: Request, res: Response) => {
+  try {
+    const user_id = getUserId(req);
+    if (!user_id) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const { endpoint, keys } = req.body as {
+      endpoint: string;
+      keys: { p256dh: string; auth: string };
+    };
+
+    if (!endpoint || !keys || !keys.p256dh || !keys.auth) {
+      res.status(400).json({ error: "Invalid subscription" });
+      return;
+    }
+
+    await pool.query(
+      `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id, endpoint) DO UPDATE
+       SET p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth`,
+      [user_id, endpoint, keys.p256dh, keys.auth]
+    );
+
+    res.json({ ok: true });
+  } catch (err) {
+    logError("POST /api/notifications/subscribe", { user_id: getUserId(req) }, err);
+    res.status(500).json({ error: "Failed to subscribe to push notifications" });
+  }
+});
+
+/**
+ * POST /api/notifications/unsubscribe
+ */
+router.post("/unsubscribe", async (req: Request, res: Response) => {
+  try {
+    const user_id = getUserId(req);
+    if (!user_id) {
+      res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const { endpoint } = req.body as { endpoint: string };
+
+    if (!endpoint) {
+      res.status(400).json({ error: "Invalid request" });
+      return;
+    }
+
+    await pool.query(
+      `DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint = $2`,
+      [user_id, endpoint]
+    );
+
+    res.json({ ok: true });
+  } catch (err) {
+    logError("POST /api/notifications/unsubscribe", { user_id: getUserId(req) }, err);
+    res.status(500).json({ error: "Failed to unsubscribe from push notifications" });
+  }
+});
+
 export default router;

@@ -14,7 +14,12 @@ import networkIcon from "../assets/network.svg";
 import helpIcon from "../assets/help.svg";
 import hangerIcon from "../assets/hanger.svg";
 import alertIcon from "../assets/alert.svg";
+import storeIcon from "../assets/store.svg";
 import logo from "../assets/logo.png";
+import OfflineBanner from "./OfflineBanner";
+import PwaInstallBanner from "./PwaInstallBanner";
+import PushNotificationBanner from "./PushNotificationBanner";
+import HintBanner from "./HintBanner";
 
 export default function Layout() {
   const { username } = useAuth();
@@ -53,6 +58,7 @@ export default function Layout() {
     { to: "/outfits", label: "/outfits", icon: hangerIcon },
     { to: "/feed", label: "/feed", icon: networkIcon },
     { to: "/notifications", label: "/notifications", icon: alertIcon },
+    { to: "/stores", label: "/stores", icon: storeIcon },
     { to: "/friends", label: "/friends", icon: friendsIcon },
     { to: "/messages", label: "/messages", icon: messageIcon },
     { to: "/user/" + (username || ""), label: "/profile", icon: profileIcon },
@@ -71,9 +77,14 @@ export default function Layout() {
           {/* Theme toggle moved to settings */}
         </div>
 
+        {/* PWA install prompt and offline status banners */}
+        <PwaInstallBanner />
+        <PushNotificationBanner />
+        <OfflineBanner />
+
         <div className="flex flex-col md:flex-row flex-1">
           {/* Desktop sidebar – unchanged */}
-          <nav className="hidden md:flex md:flex-col gap-1 bg-xp-panel md:border-r border-[#aca899] md:py-3 md:px-3 md:w-40 shrink-0">
+          <nav className="hidden md:flex md:flex-col gap-1 bg-xp-panel md:border-r border-[#aca899] dark:border-[#3a3a5c] md:py-3 md:px-3 md:w-40 shrink-0">
             {links.map(({ to, label }) => {
               const isMessagesLink = to === "/messages";
               const isNotificationsLink = to === "/notifications";
@@ -102,10 +113,16 @@ export default function Layout() {
             })}
           </nav>
 
-          {/* Page content */}
-          <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
-            <Outlet />
-          </div>
+           {/* Page content */}
+           <div className="xp-body flex-1 overflow-y-auto max-h-[calc(100dvh-8rem)]">
+             <div className="p-2 space-y-2">
+               <HintBanner
+                 hintId="pwa-ios-standalone"
+                 message="Using an iPhone? Open Safari, tap share and tap 'Add to Home Screen' for the full app experience and reliable notifications."
+               />
+             </div>
+             <Outlet />
+           </div>
         </div>
       </div>
 
@@ -154,7 +171,7 @@ export default function Layout() {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="xp-more-drawer absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
+            className="xp-more-drawer absolute bottom-14 inset-x-2 bg-xp-panel border border-[#aca899] dark:border-[#3a3a5c] rounded shadow-lg p-2 grid grid-cols-3 gap-1"
             onClick={(e) => e.stopPropagation()}
           >
             {links.slice(4).map(({ to, label, icon }) => {

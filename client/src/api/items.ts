@@ -10,8 +10,8 @@ export interface ClothingItem {
   owner_username?: string;
   name: string;
   category: string;
-  image_data: string;
-  thumbnail_data?: string;
+  image_data: string | null;
+  thumbnail_data?: string | null;
   thumbnail_url?: string;
   image_url?: string;
   color_hex?: string;
@@ -57,11 +57,13 @@ export async function fetchItem(id: string): Promise<ClothingItem> {
 export async function createItem(
   name: string,
   category: string,
-  image: string, // base64 data URL
+  image?: string, // base64 data URL (optional)
   thumbnail?: string,
   color?: { hex: string; h: number; s: number; l: number }
 ): Promise<ClothingItem> {
-  const body: any = { name, category, image, thumbnail };
+  const body: any = { name, category };
+  if (image) body.image = image;
+  if (thumbnail) body.thumbnail = thumbnail;
   if (color) {
     body.color_hex = color.hex;
     body.color_h = color.h;

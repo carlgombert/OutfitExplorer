@@ -21,6 +21,7 @@ import { useAuth } from "../context/useAuth";
 import { qk } from "../util/queryKeys";
 import CommentThread from "../components/ui/CommentThread";
 import TextWithMentions from "../components/ui/TextWithMentions";
+import GifPicker from "../components/ui/GifPicker";
 import HintBanner from "../components/HintBanner";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -36,15 +37,20 @@ function resolveImageSrc(pathOrDataUrl?: string) {
 
 interface FeedCommentSectionProps {
   outfitId: string;
-  outfitOwnerId: string;
+  isOutfitOwner: boolean;
   currentUsername: string;
-  onReplySubmit: (outfitId: string, parentId: string, body: string) => void;
+  onReplySubmit: (
+    outfitId: string,
+    parentId: string,
+    body: string,
+    gifUrl?: string,
+  ) => void;
   onDeleted: () => void;
 }
 
 function FeedCommentSection({
   outfitId,
-  outfitOwnerId,
+  isOutfitOwner,
   currentUsername,
   onReplySubmit,
   onDeleted,
@@ -55,7 +61,11 @@ function FeedCommentSection({
   });
 
   if (isLoading) {
-    return <p className="text-[10px] text-xp-muted italic py-2">Loading comments...</p>;
+    return (
+      <p className="text-[10px] text-xp-muted italic py-2">
+        Loading comments...
+      </p>
+    );
   }
 
   return (
@@ -68,10 +78,10 @@ function FeedCommentSection({
           key={c.id}
           comment={c}
           outfitId={outfitId}
-          outfitOwnerId={outfitOwnerId}
+          isOutfitOwner={isOutfitOwner}
           currentUsername={currentUsername}
-          onReplySubmit={(parentId, body) =>
-            onReplySubmit(outfitId, parentId, body)
+          onReplySubmit={(parentId, body, gifUrl) =>
+            onReplySubmit(outfitId, parentId, body, gifUrl)
           }
           onDeleted={onDeleted}
         />
@@ -148,26 +158,42 @@ export default function Feed() {
     });
 
     // 3. Listen for outfit count updates
-    socket.on("outfit_update", (data: { outfit_id: string; likes_count: number; comments_count: number }) => {
-      console.log("Real-time: Outfit update received", data);
-      queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(feedKey, (current) => {
-        if (!current) return current;
-        return {
-          ...current,
-          pages: current.pages.map((page) => ({
-            ...page,
-            data: page.data.map((o) =>
-              o.id === data.outfit_id
-                ? { ...o, likes_count: data.likes_count, comments_count: data.comments_count }
-                : o
-            ),
-          })),
-        };
-      });
-      // Also refresh any showing comment sections for this outfit
-      queryClient.invalidateQueries({ queryKey: qk.comments(data.outfit_id) });
-      queryClient.invalidateQueries({ queryKey: ["comment_replies"] });
-    });
+    socket.on(
+      "outfit_update",
+      (data: {
+        outfit_id: string;
+        likes_count: number;
+        comments_count: number;
+      }) => {
+        console.log("Real-time: Outfit update received", data);
+        queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(
+          feedKey,
+          (current) => {
+            if (!current) return current;
+            return {
+              ...current,
+              pages: current.pages.map((page) => ({
+                ...page,
+                data: page.data.map((o) =>
+                  o.id === data.outfit_id
+                    ? {
+                        ...o,
+                        likes_count: data.likes_count,
+                        comments_count: data.comments_count,
+                      }
+                    : o,
+                ),
+              })),
+            };
+          },
+        );
+        // Also refresh any showing comment sections for this outfit
+        queryClient.invalidateQueries({
+          queryKey: qk.comments(data.outfit_id),
+        });
+        queryClient.invalidateQueries({ queryKey: ["comment_replies"] });
+      },
+    );
 
     return () => {
       socket.off("new_post");
@@ -245,9 +271,18 @@ export default function Feed() {
   });
 
   const createCommentMutation = useMutation({
-    mutationFn: ({ outfit_id, body, parent_id }: { outfit_id: string; body: string; parent_id?: string }) =>
-      createOutfitComment(outfit_id, body, parent_id),
-    onMutate: async ({ outfit_id, body, parent_id }) => {
+    mutationFn: ({
+      outfit_id,
+      body,
+      parent_id,
+      gif_url,
+    }: {
+      outfit_id: string;
+      body: string;
+      parent_id?: string;
+      gif_url?: string;
+    }) => createOutfitComment(outfit_id, body, parent_id, gif_url),
+    onMutate: async ({ outfit_id, body, parent_id, gif_url }) => {
       // Optimistically update the comments query for this specific outfit
       const key = qk.comments(outfit_id);
       await queryClient.cancelQueries({ queryKey: key });
@@ -257,6 +292,7 @@ export default function Feed() {
         id: `optimistic-${Date.now()}`,
         outfit_id,
         body,
+        gif_url: gif_url || undefined,
         username: username || "you",
         likes_count: 0,
         liked_by_me: false,
@@ -266,25 +302,31 @@ export default function Feed() {
       setDrafts((prev) => ({ ...prev, [outfit_id]: "" }));
 
       if (previousComments) {
-        queryClient.setQueryData<OutfitComment[]>(key, [...previousComments, optimisticComment]);
+        queryClient.setQueryData<OutfitComment[]>(key, [
+          ...previousComments,
+          optimisticComment,
+        ]);
       }
 
       // Also update the feed comments_count if it's a new top-level comment
       if (!parent_id) {
-        queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(feedKey, (old) => {
-          if (!old) return old;
-          return {
-            ...old,
-            pages: old.pages.map((page) => ({
-              ...page,
-              data: page.data.map((outfit) => 
-                outfit.id === outfit_id 
-                  ? { ...outfit, comments_count: outfit.comments_count + 1 }
-                  : outfit
-              ),
-            })),
-          };
-        });
+        queryClient.setQueryData<InfiniteData<PaginatedFeedOutfits>>(
+          feedKey,
+          (old) => {
+            if (!old) return old;
+            return {
+              ...old,
+              pages: old.pages.map((page) => ({
+                ...page,
+                data: page.data.map((outfit) =>
+                  outfit.id === outfit_id
+                    ? { ...outfit, comments_count: outfit.comments_count + 1 }
+                    : outfit,
+                ),
+              })),
+            };
+          },
+        );
       }
 
       return { key, previousComments, outfit_id };
@@ -296,17 +338,25 @@ export default function Feed() {
     },
     onSuccess: (_serverComment, variables) => {
       // Invalidate comments for this outfit
-      queryClient.invalidateQueries({ queryKey: qk.comments(variables.outfit_id) });
+      queryClient.invalidateQueries({
+        queryKey: qk.comments(variables.outfit_id),
+      });
       // If it's a nested reply, also refresh that specific sub-thread
       if (variables.parent_id) {
-        queryClient.invalidateQueries({ queryKey: qk.commentReplies(variables.parent_id) });
+        queryClient.invalidateQueries({
+          queryKey: qk.commentReplies(variables.parent_id),
+        });
       }
       queryClient.invalidateQueries({ queryKey: feedKey });
     },
   });
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [expandedComments, setExpandedComments] = useState<
+  const [gifDrafts, setGifDrafts] = useState<Record<string, string | null>>({});
+  const [showGifPickers, setShowGifPickers] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [expandedComments /*, setExpandedComments*/] = useState<
     Record<string, boolean>
   >({});
   const [threadDraft, setThreadDraft] = useState("");
@@ -360,9 +410,9 @@ export default function Feed() {
     },
   });
 
-  function toggleComments(id: string) {
+  /*function toggleComments(id: string) {
     setExpandedComments((prev) => ({ ...prev, [id]: !prev[id] }));
-  }
+  }*/
 
   function addComment(postId: string, parentId?: string) {
     if (parentId) {
@@ -370,19 +420,36 @@ export default function Feed() {
       return;
     }
     const text = (drafts[postId] || "").trim();
-    if (!text) return;
-    createCommentMutation.mutate({ outfit_id: postId, body: text });
+    const gif = gifDrafts[postId] || undefined;
+    if (!text && !gif) return;
+    createCommentMutation.mutate({
+      outfit_id: postId,
+      body: text,
+      gif_url: gif,
+    });
+    setGifDrafts((prev) => ({ ...prev, [postId]: null }));
+    setShowGifPickers((prev) => ({ ...prev, [postId]: false }));
   }
 
-  function handleReplySubmit(outfitId: string, parentId: string, body: string) {
-    createCommentMutation.mutate({ outfit_id: outfitId, body, parent_id: parentId });
+  function handleReplySubmit(
+    outfitId: string,
+    parentId: string,
+    body: string,
+    gifUrl?: string,
+  ) {
+    createCommentMutation.mutate({
+      outfit_id: outfitId,
+      body,
+      parent_id: parentId,
+      gif_url: gifUrl,
+    });
   }
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-bold">Feed</h1>
-        <button 
+        <button
           onClick={() => setIsThreadFormOpen(!isThreadFormOpen)}
           className="btn-xp text-xs px-3 py-1.5 font-bold flex items-center gap-1 shadow-sm"
         >
@@ -411,8 +478,8 @@ export default function Feed() {
       )}
 
       {isThreadFormOpen && (
-        <form 
-          className="xp-card p-3 max-w-md mx-auto space-y-2 bg-[#f9f8f4]"
+        <form
+          className="xp-card p-3 max-w-md mx-auto space-y-2 bg-[#f9f8f4] dark:bg-[#1e1e2f]"
           onSubmit={(e) => {
             e.preventDefault();
             if (threadDraft.trim()) {
@@ -429,8 +496,8 @@ export default function Feed() {
             autoFocus
           />
           <div className="flex justify-end">
-            <button 
-              type="submit" 
+            <button
+              type="submit"
               disabled={!threadDraft.trim() || createThreadMutation.isPending}
               className="btn-xp text-sm font-bold py-1 cursor-pointer px-4 disabled:opacity-50"
             >
@@ -442,7 +509,9 @@ export default function Feed() {
 
       <div className="space-y-4 max-w-md mx-auto">
         {loadingOutfits && (
-          <p className="text-xs text-xp-muted italic text-center opacity-60">Loading...</p>
+          <p className="text-xs text-xp-muted italic text-center opacity-60">
+            Loading...
+          </p>
         )}
         {!loadingOutfits && outfits.length === 0 && (
           <div className="xp-card p-12 text-center text-xp-muted">
@@ -460,7 +529,8 @@ export default function Feed() {
               return (
                 <div
                   key={outfit.id}
-                  className="xp-card p-4 flex flex-col gap-3">
+                  className="xp-card p-4 flex flex-col gap-3"
+                >
                   <div className="flex items-center justify-between">
                     <Link
                       to={`/user/${outfit.username}`}
@@ -492,12 +562,12 @@ export default function Feed() {
                   </div>
 
                   {outfit.is_thread ? (
-                    <div 
-                      className="bg-[#ece9d8] border border-[#aca899] shadow-inner p-4 min-h-[120px] relative transition-transform cursor-pointer group"
+                    <div
+                      className="bg-[#ece9d8] dark:bg-[#2b2b3d] border border-[#aca899] dark:border-[#3a3a5c] shadow-inner p-4 min-h-[120px] relative transition-transform cursor-pointer group"
                       onClick={() => navigate(`/post/${outfit.id}`)}
                     >
                       <div className="block h-full">
-                        <p className="text-sm font-medium whitespace-pre-wrap leading-relaxed text-[#333] line-clamp-5">
+                        <p className="text-sm font-medium whitespace-pre-wrap leading-relaxed text-[#333] dark:text-[#d4d4d4] line-clamp-5">
                           <TextWithMentions text={outfit.body || ""} />
                         </p>
                       </div>
@@ -515,7 +585,9 @@ export default function Feed() {
                         >
                           <img
                             src={resolveImageSrc(
-                              item.thumbnail_url || item.image_data,
+                              item.thumbnail_url ||
+                                item.image_data ||
+                                undefined,
                             )}
                             alt={item.name}
                             className="w-full h-full object-cover"
@@ -543,7 +615,11 @@ export default function Feed() {
                         to={`/post/${outfit.id}`}
                         className="text-xs text-xp-muted italic hover:underline"
                       >
-                        {new Date(outfit.created_at).toLocaleDateString()} at {new Date(outfit.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {new Date(outfit.created_at).toLocaleDateString()} at{" "}
+                        {new Date(outfit.created_at).toLocaleTimeString([], {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
                       </Link>
                     ) : (
                       <Link
@@ -555,7 +631,7 @@ export default function Feed() {
                     )}
                     <div className="flex items-center gap-1.5">
                       <button
-                        onClick={() => toggleComments(outfit.id)}
+                        onClick={() => navigate(`/post/${outfit.id}`)}
                         className="btn-xp flex items-center gap-1 text-xs !px-2 !py-0.5"
                       >
                         <svg className="w-4 h-4" viewBox="0 0 32 32">
@@ -593,13 +669,17 @@ export default function Feed() {
                   </div>
 
                   {expanded && (
-                    <div className="border-t border-[#aca899] pt-2 space-y-2">
+                    <div className="border-t border-[#aca899] dark:border-[#3a3a5c] pt-2 space-y-2">
                       <FeedCommentSection
                         outfitId={outfit.id}
-                        outfitOwnerId={outfit.user_id}
+                        isOutfitOwner={outfit.username === (username || "")}
                         currentUsername={username || ""}
                         onReplySubmit={handleReplySubmit}
-                        onDeleted={() => queryClient.invalidateQueries({ queryKey: qk.comments(outfit.id) })}
+                        onDeleted={() =>
+                          queryClient.invalidateQueries({
+                            queryKey: qk.comments(outfit.id),
+                          })
+                        }
                       />
 
                       <form
@@ -607,27 +687,95 @@ export default function Feed() {
                           e.preventDefault();
                           addComment(outfit.id);
                         }}
-                        className="flex gap-1.5 pt-1"
+                        className="flex flex-col gap-1 pt-1"
                       >
-                        <input
-                          type="text"
-                          value={drafts[outfit.id] || ""}
-                          onChange={(e) =>
-                            setDrafts((prev) => ({
-                              ...prev,
-                              [outfit.id]: e.target.value,
-                            }))
-                          }
-                          placeholder="Add a comment..."
-                          className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!(drafts[outfit.id] || "").trim()}
-                          className="btn-xp text-xs !px-2 !py-0.5 disabled:opacity-40"
-                        >
-                          Post
-                        </button>
+                        {gifDrafts[outfit.id] && (
+                          <div className="relative inline-block">
+                            <img
+                              src={gifDrafts[outfit.id]!}
+                              alt="Selected GIF"
+                              className="rounded border border-[#aca899] max-w-[140px] max-h-[100px] object-contain"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setGifDrafts((prev) => ({
+                                  ...prev,
+                                  [outfit.id]: null,
+                                }))
+                              }
+                              className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#aca899] text-white text-[9px] flex items-center justify-center hover:bg-red-500"
+                              aria-label="Remove GIF"
+                            >
+                              <svg className="w-2 h-2" viewBox="0 0 32 32">
+                                <path
+                                  d="M31.708 25.708l-9.708-9.708 9.708-9.708c0.392-0.392 0.392-1.024 0-1.415l-4.585-4.585c-0.391-0.391-1.023-0.391-1.415 0l-9.708 9.708-9.708-9.708c-0.392-0.391-1.024-0.391-1.415 0l-4.585 4.585c-0.392 0.391-0.392 1.023 0 1.415l9.708 9.708-9.708 9.708c-0.392 0.391-0.392 1.023 0 1.415l4.585 4.585c0.391 0.391 1.023 0.391 1.415 0l9.708-9.708 9.708 9.708c0.392 0.391 1.024 0.391 1.415 0l4.585-4.585c0.392-0.392 0.392-1.024 0-1.415z"
+                                  fill="currentColor"
+                                ></path>
+                              </svg>
+                            </button>
+                          </div>
+                        )}
+                        <div className="flex gap-1.5 relative">
+                          <div className="relative">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setShowGifPickers((prev) => ({
+                                  ...prev,
+                                  [outfit.id]: !prev[outfit.id],
+                                }))
+                              }
+                              className="btn-xp text-xs !px-2 !py-0.5"
+                              title="Add GIF"
+                              aria-label="Add GIF"
+                            >
+                              GIF
+                            </button>
+                            {showGifPickers[outfit.id] && (
+                              <GifPicker
+                                onSelect={(url) => {
+                                  setGifDrafts((prev) => ({
+                                    ...prev,
+                                    [outfit.id]: url,
+                                  }));
+                                  setShowGifPickers((prev) => ({
+                                    ...prev,
+                                    [outfit.id]: false,
+                                  }));
+                                }}
+                                onClose={() =>
+                                  setShowGifPickers((prev) => ({
+                                    ...prev,
+                                    [outfit.id]: false,
+                                  }))
+                                }
+                              />
+                            )}
+                          </div>
+                          <input
+                            type="text"
+                            value={drafts[outfit.id] || ""}
+                            onChange={(e) =>
+                              setDrafts((prev) => ({
+                                ...prev,
+                                [outfit.id]: e.target.value,
+                              }))
+                            }
+                            placeholder="Add a comment..."
+                            className="flex-1 rounded border border-[#7f9db9] bg-white px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-xp-blue"
+                          />
+                          <button
+                            type="submit"
+                            disabled={
+                              !(drafts[outfit.id] || "").trim() &&
+                              !gifDrafts[outfit.id]
+                            }
+                            className="btn-xp text-xs !px-2 !py-0.5 disabled:opacity-40"
+                          >
+                            Post
+                          </button>
+                        </div>
                       </form>
                     </div>
                   )}

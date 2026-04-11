@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchOutfit, updateOutfit, deleteOutfit } from "../api/outfits";
+import { fetchOutfit, updateOutfit, deleteOutfit, publishOutfit } from "../api/outfits";
 import { fetchItems } from "../api/items";
 import type { ClothingItem } from "../api/items";
 import { qk } from "../util/queryKeys";
@@ -63,12 +63,20 @@ export default function OutfitDetail() {
   }
 
   const updateMutation = useMutation({
-    mutationFn: (updates: { name?: string; items?: string[] }) =>
+    mutationFn: (updates: { name?: string; items?: string[]; is_draft?: boolean }) =>
       updateOutfit(id!, updates),
     onSuccess: (updated) => {
       queryClient.setQueryData(qk.outfitById(id!), updated);
       queryClient.invalidateQueries({ queryKey: ["outfits"] });
       setEditing(false);
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: () => publishOutfit(id!),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(qk.outfitById(id!), updated);
+      queryClient.invalidateQueries({ queryKey: ["outfits"] });
     },
   });
 
@@ -141,6 +149,15 @@ export default function OutfitDetail() {
         </button>
         {isOwner && !editing && (
           <div className="flex gap-2">
+            {outfit.is_draft && (
+              <button
+                onClick={() => publishMutation.mutate()}
+                disabled={publishMutation.isPending}
+                className="btn-xp-green text-xs disabled:opacity-50"
+              >
+                {publishMutation.isPending ? "Publishing…" : "Publish"}
+              </button>
+            )}
             <button
               onClick={() => setEditing(true)}
               className="btn-xp text-xs"
@@ -174,10 +191,22 @@ export default function OutfitDetail() {
           </div>
         ) : (
           <>
-            <h1 className="text-lg font-bold">{outfit.name}</h1>
+            <div className="flex items-center justify-center gap-2">
+              <h1 className="text-lg font-bold">{outfit.name}</h1>
+              {outfit.is_draft && (
+                <span className="text-[10px] font-bold bg-[#ece9d8] border border-[#aca899] text-xp-muted px-1.5 py-0.5 rounded">
+                  Draft
+                </span>
+              )}
+            </div>
             <p className="text-xs text-xp-muted mt-1">
               Created {new Date(outfit.created_at).toLocaleDateString()}
             </p>
+            {outfit.is_draft && isOwner && (
+              <p className="text-xs text-xp-muted mt-1">
+                This outfit is private. Publish it to share with friends.
+              </p>
+            )}
           </>
         )}
       </div>
@@ -193,15 +222,15 @@ export default function OutfitDetail() {
               <button
                 key={item.id}
                 onClick={() => toggleItem(item)}
-                className="flex items-center gap-1.5 rounded border border-[#003c74] bg-[#d6e7f9] p-1 text-xs"
+                className="flex items-center gap-1.5 rounded border border-[#003c74] dark:border-[#4a6a9a] bg-[#d6e7f9] dark:bg-[#1e3a5c] p-1 text-xs dark:text-[#d4d4d4]"
               >
                 <img
-                  src={item.image_data}
+                  src={item.image_data || undefined}
                   alt={item.name}
                   className="w-5 h-5 object-cover rounded shadow-sm"
                 />
                 <span className="font-semibold">{item.name}</span>
-                <span className="ml-1 text-[10px] text-[#003c74]">✕</span>
+                <span className="ml-1 text-[10px] text-[#003c74] dark:text-[#88aadd]">✕</span>
               </button>
             ))}
           </div>
@@ -244,7 +273,7 @@ export default function OutfitDetail() {
                     onClick={() => toggleItem(item)}
                     className={`xp-card p-2 flex flex-col items-center gap-1.5 cursor-pointer transition-all relative ${
                       isSelected
-                        ? "ring-4 ring-xp-green bg-[#e8f5e9] scale-[0.98]"
+                        ? "ring-4 ring-xp-green bg-[#e8f5e9] dark:bg-[#1e3a28] scale-[0.98]"
                         : "hover:bg-xp-silver"
                     }`}
                   >
@@ -255,7 +284,7 @@ export default function OutfitDetail() {
                     )}
                     <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden">
                       <img
-                        src={item.image_data}
+                        src={item.image_data || undefined}
                         alt={item.name}
                         className="w-full h-full object-cover"
                       />
@@ -330,7 +359,7 @@ export default function OutfitDetail() {
             >
               <div className="aspect-square rounded bg-xp-silver border border-[#aca899] overflow-hidden">
                 <img
-                  src={item.image_data}
+                  src={item.image_data || undefined}
                   alt={item.name}
                   className="w-full h-full object-cover"
                 />

@@ -26,12 +26,14 @@
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.3.2",
     "get-rgba-palette": "^2.0.1",
     "jimp": "^1.6.0",
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.20.0",
     "redis": "^5.11.0",
-    "socket.io": "^4.8.3"
+    "socket.io": "^4.8.3",
+    "web-push": "^3.6.7"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
@@ -42,6 +44,7 @@
     "@types/pg": "^8.18.0",
     "@types/socket.io": "^3.0.1",
     "@types/supertest": "^7.2.0",
+    "@types/web-push": "^3.6.4",
     "@typescript-eslint/eslint-plugin": "^8.56.1",
     "@typescript-eslint/parser": "^8.56.1",
     "@vitest/coverage-v8": "^4.1.0",

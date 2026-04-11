@@ -3,6 +3,7 @@ import pool from "../db";
 import getUserId from "../util/userid";
 import { deleteCacheByPrefix, getCachedJson, setCachedJson } from "../util/cache";
 import { applyAvatarUrl } from "../util/mapping";
+import { sendPushNotification } from "../util/push";
 
 const router = Router();
 const MESSAGE_CACHE_TTL_SECONDS = 5;
@@ -230,6 +231,17 @@ router.post("/:username", async (req: Request, res: Response) => {
       deleteCacheByPrefix(`messages:conversations:${user_id}`),
       deleteCacheByPrefix(`messages:conversations:${target_id}`),
     ]);
+
+    // Dispatch Push Notification
+    try {
+      await sendPushNotification(target_id, {
+        title: `New message from @${senderUsername}`,
+        body: text.length > 100 ? text.substring(0, 97) + "..." : text,
+        data: { url: "/messages" },
+      });
+    } catch (pushErr) {
+      console.error("[Messages] Push dispatch error:", pushErr);
+    }
 
     res.status(201).json({
       id: m.id,

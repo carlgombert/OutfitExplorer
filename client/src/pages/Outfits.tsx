@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchItems, suggestOutfit } from "../api/items";
-import { fetchOutfits, createOutfit, deleteOutfit } from "../api/outfits";
+import { fetchOutfits, createOutfit, deleteOutfit, publishOutfit } from "../api/outfits";
 import type { ClothingItem } from "../api/items";
 import HintBanner from "../components/HintBanner";
 import mlIcon from "../assets/ML.svg";
@@ -42,8 +42,8 @@ export default function Outfits() {
 
   // Mutations
   const createMutation = useMutation({
-    mutationFn: ({ name, items }: { name: string; items: string[] }) =>
-      createOutfit(name, items),
+    mutationFn: ({ name, items, is_draft }: { name: string; items: string[]; is_draft: boolean }) =>
+      createOutfit(name, items, is_draft),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["outfits"] });
       handleCancel();
@@ -52,6 +52,13 @@ export default function Outfits() {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteOutfit(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["outfits"] });
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: (id: string) => publishOutfit(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["outfits"] });
     },
@@ -99,6 +106,16 @@ export default function Outfits() {
     createMutation.mutate({
       name: outfitName.trim() || `Outfit ${outfits.length + 1}`,
       items: selectedItems.map((i) => i.id),
+      is_draft: false,
+    });
+  }
+
+  function handleSaveAsDraft() {
+    if (selectedItems.length === 0) return;
+    createMutation.mutate({
+      name: outfitName.trim() || `Outfit ${outfits.length + 1}`,
+      items: selectedItems.map((i) => i.id),
+      is_draft: true,
     });
   }
 
@@ -128,6 +145,11 @@ export default function Outfits() {
           />
         </div>
 
+        <HintBanner
+          hintId="outfits-drafts-usecase"
+          message="Tip: Use 'Save as Draft' to plan outfits privately. You can post them later when you're ready to share!"
+        />
+
         {/* Selected items preview */}
         {selectedItems.length > 0 && (
           <div className="xp-card p-3 space-y-2">
@@ -139,15 +161,15 @@ export default function Outfits() {
                 <button
                   key={item.id}
                   onClick={() => toggleItem(item)}
-                  className="flex items-center gap-1.5 rounded border border-[#003c74] bg-[#d6e7f9] p-1 text-xs"
+                  className="flex items-center gap-1.5 rounded border border-[#003c74] dark:border-[#4a6a9a] bg-[#d6e7f9] dark:bg-[#1e3a5c] p-1 text-xs dark:text-[#d4d4d4]"
                 >
                   <img
-                    src={item.image_data}
+                    src={item.image_data || undefined}
                     alt={item.name}
                     className="w-5 h-5 object-cover rounded shadow-sm"
                   />
                   <span className="font-semibold">{item.name}</span>
-                  <span className="ml-1 text-[10px] text-[#003c74]">✕</span>
+                  <span className="ml-1 text-[10px] text-[#003c74] dark:text-[#88aadd]">✕</span>
                 </button>
               ))}
             </div>
@@ -176,7 +198,7 @@ export default function Outfits() {
           <button
             onClick={handleMagicSuggest}
             disabled={suggesting}
-            className="btn-xp flex items-center gap-1.5 text-xs font-bold border-2 border-[#ff9900] bg-[#fffbf0] !text-[#553300] hover:bg-[#ffeec2] disabled:opacity-50"
+            className="btn-xp flex items-center gap-1.5 text-xs font-bold border-2 border-[#ff9900] dark:border-[#b36800] bg-[#fffbf0] dark:bg-[#2a1800] !text-[#553300] dark:!text-[#ffcc77] hover:bg-[#ffeec2] dark:hover:bg-[#3a2800] disabled:opacity-50"
           >
             <img src={mlIcon} alt="" className="w-3.5 h-3.5" />
             <span>{suggesting ? "Designing…" : "Magic Suggestion"}</span>
@@ -198,7 +220,7 @@ export default function Outfits() {
                   onClick={() => toggleItem(item)}
                   className={`xp-card p-2 flex flex-col items-center gap-1.5 cursor-pointer transition-all relative ${
                     isSelected
-                      ? "ring-4 ring-xp-green bg-[#e8f5e9] scale-[0.98]"
+                      ? "ring-4 ring-xp-green bg-[#e8f5e9] dark:bg-[#1e3a28] scale-[0.98]"
                       : "hover:bg-xp-silver"
                   }`}
                 >
@@ -209,7 +231,7 @@ export default function Outfits() {
                   )}
                   <div className="w-full aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden">
                     <img
-                      src={item.image_data}
+                      src={item.image_data || undefined}
                       alt={item.name}
                       className="w-full h-full object-cover"
                     />
@@ -252,13 +274,20 @@ export default function Outfits() {
         )}
 
         {/* Actions */}
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <button
             onClick={handleSave}
             disabled={selectedItems.length === 0 || createMutation.isPending}
             className="btn-xp-green disabled:opacity-50"
           >
-            {createMutation.isPending ? "Saving…" : "Save Outfit"}
+            {createMutation.isPending ? "Saving…" : "Publish Outfit"}
+          </button>
+          <button
+            onClick={handleSaveAsDraft}
+            disabled={selectedItems.length === 0 || createMutation.isPending}
+            className="btn-xp disabled:opacity-50"
+          >
+            {createMutation.isPending ? "Saving…" : "Save as Draft"}
           </button>
           <button
             onClick={handleCancel}
@@ -306,7 +335,7 @@ export default function Outfits() {
               <div
                 key={outfit.id}
                 onClick={() => navigate(`/outfits/${outfit.id}`)}
-                className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all no-underline text-inherit"
+                className="xp-card p-4 flex flex-col gap-2 relative group cursor-pointer hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] dark:hover:bg-[#33334a] transition-all no-underline text-inherit"
               >
                 <button
                   onClick={(e) => {
@@ -325,6 +354,13 @@ export default function Outfits() {
                 >
                   ✕
                 </button>
+                {outfit.is_draft && (
+                  <div className="absolute top-2 left-2 z-10">
+                    <span className="text-[10px] font-bold bg-[#ece9d8] border border-[#aca899] text-xp-muted px-1.5 py-0.5 rounded">
+                      Draft
+                    </span>
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-1.5">
                   {outfit.items.slice(0, 4).map((item, i) => (
                     <div
@@ -332,7 +368,7 @@ export default function Outfits() {
                       className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
                     >
                       <img
-                        src={item.image_data}
+                        src={item.image_data || undefined}
                         alt={item.name}
                         className="w-full h-full object-cover"
                       />
@@ -355,6 +391,18 @@ export default function Outfits() {
                   {outfit.items.length} item{outfit.items.length !== 1 && "s"} ·
                   Created {new Date(outfit.created_at).toLocaleDateString()}
                 </p>
+                {outfit.is_draft && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      publishMutation.mutate(outfit.id);
+                    }}
+                    disabled={publishMutation.isPending}
+                    className="btn-xp-green text-xs disabled:opacity-50 self-start"
+                  >
+                    {publishMutation.isPending ? "Publishing…" : "Publish"}
+                  </button>
+                )}
               </div>
             ))}
           </div>

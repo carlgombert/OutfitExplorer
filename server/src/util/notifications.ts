@@ -1,5 +1,6 @@
 import pool from "../db";
 import { deleteCacheByPrefix } from "./cache";
+import { sendPushNotification } from "./push";
 
 /**
  * Create a notification for a user.
@@ -36,6 +37,58 @@ export async function createNotification(
       );
     }
     await deleteCacheByPrefix(`notifications:unread:${recipient_id}`);
+
+    // --- Dispatch Push Notification ---
+    try {
+      // Fetch actor username for the push message
+      const actorResult = await pool.query(`SELECT username FROM users WHERE id = $1`, [actor_id]);
+      const actorName = actorResult.rows[0]?.username || "Someone";
+
+      let title = "New Notification";
+      let body = "You have a new notification on OutfitExplorer.";
+      let url = "/notifications";
+
+      switch (type) {
+        case "comment":
+          title = "New Comment";
+          body = `${actorName} commented on your outfit.`;
+          url = comment_id ? `/comment/${comment_id}` : (outfit_id ? `/post/${outfit_id}` : "/notifications");
+          break;
+        case "reply":
+          title = "New Reply";
+          body = `${actorName} replied to your comment.`;
+          url = comment_id ? `/comment/${comment_id}` : (outfit_id ? `/post/${outfit_id}` : "/notifications");
+          break;
+        case "mention":
+          title = "New Mention";
+          body = `${actorName} mentioned you in a comment.`;
+          url = comment_id ? `/comment/${comment_id}` : (outfit_id ? `/post/${outfit_id}` : "/notifications");
+          break;
+        case "like":
+          title = "New Like";
+          body = `${actorName} liked your ${comment_id ? "comment" : "outfit"}.`;
+          url = comment_id ? `/comment/${comment_id}` : (outfit_id ? `/post/${outfit_id}` : "/notifications");
+          break;
+        case "friend_request":
+          title = "Friend Request";
+          body = `${actorName} sent you a friend request.`;
+          url = `/user/${actorName}`;
+          break;
+        case "friend_accepted":
+          title = "Friend Request Accepted";
+          body = `${actorName} accepted your friend request.`;
+          url = `/user/${actorName}`;
+          break;
+      }
+
+      await sendPushNotification(recipient_id, {
+        title,
+        body,
+        data: { url },
+      });
+    } catch (pushErr) {
+      console.error("[createNotification] Push dispatch error:", pushErr);
+    }
   } catch (err) {
     console.error("[createNotification] Error:", err);
   }

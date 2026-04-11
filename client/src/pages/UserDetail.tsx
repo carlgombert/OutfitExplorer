@@ -12,6 +12,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import profilePic from "../assets/profile_picture.webp";
 import TextWithMentions from "../components/ui/TextWithMentions";
+import HintBanner from "../components/HintBanner";
 
 export default function UserDetail() {
   const { username } = useParams<{ username: string }>();
@@ -125,6 +126,18 @@ export default function UserDetail() {
 
   return (
     <div className="max-w-6xl mx-auto pb-10 px-2 md:px-0">
+      {isOwnProfile && (
+        <HintBanner
+          hintId="profile-intro-own"
+          message="This is your public profile. You can change your avatar, bio, and privacy settings in 'Edit Profile'."
+        />
+      )}
+      {!isOwnProfile && user.is_private && !isFriend && (
+        <HintBanner
+          hintId="profile-private-hint"
+          message="This user's profile is private. Send a friend request to see their outfits!"
+        />
+      )}
       <div className="flex flex-col md:flex-row gap-6 items-start mt-2">
         {/* Sidebar: Profile Info */}
         <aside className="w-full md:w-72 shrink-0 space-y-4">
@@ -251,14 +264,14 @@ export default function UserDetail() {
                     {outfits.map((outfit) => (
                       <div
                         key={outfit.id}
-                        className={`xp-card p-4 flex flex-col gap-2 relative group hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] transition-all cursor-pointer ${
+                        className={`xp-card p-4 flex flex-col gap-2 relative group hover:ring-2 hover:ring-xp-blue hover:bg-[#f6f6f6] dark:hover:bg-[#33334a] transition-all cursor-pointer ${
                           outfit.is_thread ? "col-span-1 sm:col-span-2 md:col-span-3" : ""
                         }`}
                         onClick={() => navigate(`/post/${outfit.id}`)}
                       >
                         {outfit.is_thread ? (
-                          <div className="w-full bg-[#f9f8f4] border border-[#d6d2c2] shadow-inner p-5 flex flex-col">
-                            <p className="text-[15px] font-medium text-[#222] leading-relaxed whitespace-pre-wrap line-clamp-5">
+                          <div className="w-full bg-[#f9f8f4] dark:bg-[#1e1e2f] border border-[#d6d2c2] dark:border-[#3a3a5c] shadow-inner p-5 flex flex-col">
+                            <p className="text-[15px] font-medium text-[#222] dark:text-[#d4d4d4] leading-relaxed whitespace-pre-wrap line-clamp-5">
                               <TextWithMentions text={outfit.body || ""} />
                             </p>
                           </div>
@@ -271,7 +284,7 @@ export default function UserDetail() {
                                 className="aspect-square rounded bg-xp-silver flex items-center justify-center border border-[#aca899] overflow-hidden"
                               >
                                 <img
-                                  src={item.image_data}
+                                  src={item.image_data || undefined}
                                   alt={item.name}
                                   className="w-full h-full object-cover"
                                 />
