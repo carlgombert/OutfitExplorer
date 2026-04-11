@@ -15,6 +15,8 @@ import helpIcon from "../assets/help.svg";
 import hangerIcon from "../assets/hanger.svg";
 import alertIcon from "../assets/alert.svg";
 import logo from "../assets/logo.png";
+import OfflineBanner from "./OfflineBanner";
+import PwaInstallBanner from "./PwaInstallBanner";
 
 export default function Layout() {
   const { username } = useAuth();
@@ -70,6 +72,10 @@ export default function Layout() {
           </div>
           {/* Theme toggle moved to settings */}
         </div>
+
+        {/* PWA install prompt and offline status banners */}
+        <PwaInstallBanner />
+        <OfflineBanner />
 
         <div className="flex flex-col md:flex-row flex-1">
           {/* Desktop sidebar – unchanged */}
