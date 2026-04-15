@@ -1,51 +1,64 @@
-import { useState, useEffect } from 'react'
-import { isPushSupported, getNotificationPermission, subscribeUserToPush } from '../util/PushManager'
-import { useAuth } from '../context/AuthContext'
+import { useState, useEffect } from "react";
+import {
+  isPushSupported,
+  getNotificationPermission,
+  subscribeUserToPush,
+} from "../util/PushManager";
+import { useAuth } from "../context/AuthContext";
 
 export default function PushNotificationBanner() {
-  const { token } = useAuth()
-  const [show, setShow] = useState(false)
-  const [permission, setPermission] = useState<NotificationPermission>(getNotificationPermission())
-  const [loading, setLoading] = useState(false)
-  const [dismissed, setDismissed] = useState(localStorage.getItem('push_banner_dismissed') === 'true')
+  const { token } = useAuth();
+  const [show, setShow] = useState(false);
+  const [permission, setPermission] = useState<NotificationPermission>(
+    getNotificationPermission(),
+  );
+  const [loading, setLoading] = useState(false);
+  const [dismissed, setDismissed] = useState(
+    localStorage.getItem("push_banner_dismissed") === "true",
+  );
 
   useEffect(() => {
     async function checkSupport() {
-      const supported = await isPushSupported()
-      if (supported && permission === 'default' && !dismissed && token) {
-        setShow(true)
-      } else if (supported && permission === 'granted' && token) {
+      const supported = await isPushSupported();
+      if (supported && permission === "default" && !dismissed && token) {
+        setShow(true);
+      } else if (supported && permission === "granted" && token) {
         // If already granted, ensure we are subscribed on the server
-        void subscribeUserToPush(token)
+        void subscribeUserToPush(token);
       }
     }
-    void checkSupport()
-  }, [permission, dismissed, token])
+    void checkSupport();
+  }, [permission, dismissed, token]);
 
   async function handleEnable() {
-    if (!token) return
-    setLoading(true)
-    
+    if (!token) return;
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setPermission("denied");
+      setShow(false);
+      return;
+    }
+    setLoading(true);
+
     // Request permission
-    const result = await Notification.requestPermission()
-    setPermission(result)
-    
-    if (result === 'granted') {
-      const success = await subscribeUserToPush(token)
+    const result = await window.Notification.requestPermission();
+    setPermission(result);
+
+    if (result === "granted") {
+      const success = await subscribeUserToPush(token);
       if (success) {
-        setShow(false)
+        setShow(false);
       }
     }
-    setLoading(false)
+    setLoading(false);
   }
 
   function handleDismiss() {
-    setDismissed(true)
-    localStorage.setItem('push_banner_dismissed', 'true')
-    setShow(false)
+    setDismissed(true);
+    localStorage.setItem("push_banner_dismissed", "true");
+    setShow(false);
   }
 
-  if (!show) return null
+  if (!show) return null;
 
   return (
     <div className="xp-card mx-3 mt-2 border-[#7f9db9] bg-gradient-to-r from-[#fff7e7] to-[#fff1d7] dark:from-[#2a2a1a] dark:to-[#202010]">
@@ -85,9 +98,9 @@ export default function PushNotificationBanner() {
           disabled={loading}
           className="btn-xp text-xs px-3 py-1 shrink-0"
         >
-          {loading ? 'Enabling...' : 'Enable'}
+          {loading ? "Enabling..." : "Enable"}
         </button>
       </div>
     </div>
-  )
+  );
 }
