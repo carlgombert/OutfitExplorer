@@ -4,7 +4,7 @@ A full-stack web app to save, organize, and share outfits from your wardrobe.
 Started Mar 4, 2025.
 
 <p align="center">
-<img src="https://github.com/carlgombert/WardrobeOrganizer/blob/main/images/2026-03-18.png"/>
+<img src="https://github.com/carlgombert/OutfitExplorer/blob/main/images/2026-03-18.png"/>
 </p>
 
 ## About the Project
